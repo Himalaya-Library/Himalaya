@@ -1,5 +1,5 @@
 [requires]
-eigen/[>=3.1]
+eigen/[>=3.1 <4.0]
 
 [generators]
 CMakeDeps
