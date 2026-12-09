@@ -376,11 +376,13 @@ int HierarchyCalculator::compareHierarchies(himalaya::HierarchyObject& ho)
          const double currError = std::sqrt(pow2(twoLoopError/Mh2l)
             + pow2(expUncertainty2L/Mh2LExpanded));
 
-         // If the error is negative, it is the first iteration and
-         // there is no hierarchy which fits better.  Otherwise,
-         // compare the current error with the last error and choose
-         // the hierarchy which fits best (lowest error).
-         if (error < 0 || currError < error) {
+         // Skip hierarchies with a non-finite error (e.g. tachyonic
+         // Higgs mass).  If the error is negative, it is the first
+         // valid iteration and there is no hierarchy which fits
+         // better.  Otherwise, compare the current error with the
+         // last error and choose the hierarchy which fits best
+         // (lowest error).
+         if (std::isfinite(currError) && (error < 0 || currError < error)) {
             error = currError;
             suitableHierarchy = hierarchy;
             ho.setAbsDiff2L(twoLoopError);
