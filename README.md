@@ -28,12 +28,12 @@ Please refer to these papers as well as
 * R. V. Harlander, J. Klappert, A. D. Ochoa Franco and A. Voigt,
   *The light CP-even MSSM Higgs mass resummed to fourth logarithmic order*,
   [*Eur.Phys.J.* **C78** (2018) no.10, 874](https://doi.org/10.1140/epjc/s10052-018-6351-6),
-  [[1807.03509](https://arxiv.org/abs/1807.03509)]   
+  [[1807.03509](https://arxiv.org/abs/1807.03509)],
 
-* R. V. Harlander, J. Klappert, and A. Voigt,
+* R. V. Harlander, J. Klappert and A. Voigt,
   *The light CP-even MSSM Higgs mass including N3LO+N3LL QCD corrections*,
   [*Eur.Phys.J.* **C80** (2020) no.3, 186](https://doi.org/10.1140/epjc/s10052-020-7747-7),
-  [[1910.03595](https://arxiv.org/abs/1910.03595)]   
+  [[1910.03595](https://arxiv.org/abs/1910.03595)]
 
 when using Himalaya.
 
@@ -42,7 +42,7 @@ when using Himalaya.
 Himalaya requires:
 * C++ compiler
 * FORTRAN compiler
-* [CMake](https://cmake.org/) >= 3.1
+* [CMake](https://cmake.org/) >= 3.10
 * [Eigen3](http://eigen.tuxfamily.org)
 
 ## Building Himalaya
@@ -57,13 +57,13 @@ run:
 sudo apt-get install libeigen3-dev
 ```
 
-Alternatively, the [Conan](https://conan.io/) package manager can be
-used to install the dependencies:
+Alternatively, the [Conan](https://conan.io/) package manager (version
+2) can be used to install the dependencies.  From Himalaya's top
+directory run:
 
 ```sh
-mkdir -p build
-cd build
-conan install ..
+conan profile detect   # only needed once, to create a default profile
+conan install . --output-folder=build --build=missing
 ```
 
 ### Compilation of Himalaya
@@ -83,7 +83,7 @@ previous section. If you want to use the dependencies installed by
 Conan (see above), you need to run instead:
 
 ```sh
-cmake .. -DCMAKE_TOOLCHAIN_FILE=./conan_paths.cmake
+cmake .. -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 ```
 
 After calling `cmake` the build directory contains all required build
@@ -155,11 +155,18 @@ pars.Au << 0, 0, 0,
 pars.MA = 3.92960954E+02;            // Mass of the CP-odd Higgs
 pars.MG = 5.88220143E+02;            // Mass of the Gluino
 pars.MW = 8.04136643E+01;            // Mass of the W boson
-pars.MZ = 9.06817306E+01;            // Mass of the Z boson 
+pars.MZ = 9.06817306E+01;            // Mass of the Z boson
 pars.Mt = 1.52117491E+02;            // Mass of the top quark
 pars.Mb = 2.42010269E+00;            // Mass of the bottom quark
 pars.Mtau = 1.777;                   // Mass of the tau lepton
 ```
+
+The third-generation Yukawa couplings `pars.Yu(2,2)`, `pars.Yd(2,2)`
+and `pars.Ye(2,2)` are not set in this example.  In this case they are
+calculated from the given fermion masses `Mt`, `Mb` and `Mtau` at tree
+level, e.g. `Yu(2,2) = sqrt(2)*Mt/vu`.  Conversely, a fermion mass
+which is not given is calculated from the corresponding Yukawa
+coupling.
 
 Afterwards one can create a `HierarchyCalculator` object for the
 chosen parameter point:
@@ -196,7 +203,7 @@ the Standard Model in the DR'-bar scheme in the convention of
 double delta_lambda_3L = ho.getDLambda(3);
 ```
 
-The three-loop shift to the MS-bar scheme, ocurring when the one- and
+The three-loop shift to the MS-bar scheme, occurring when the one- and
 two-loop corrections are expressed in terms of the Standard Model
 MS-bar strong gauge and top Yukawa couplings can be obtained by
 calling `ho.getDLambdaDRbarPrimeToMSbarShift(3)`.
@@ -296,11 +303,11 @@ int main()
 }
 ```
 
-Output:
+Output (without the informational messages printed by Himalaya):
 
 ```
-Himalaya info: Δλ(3-loop,DR') = 0.000315613 +- 0.00203118
-Himalaya info: Δλ(3-loop,MS) = -0.000455415 +- 0.00203118
+Δλ(3-loop,DR') = 0.000315613 +- 0.00203118
+Δλ(3-loop,MS) = -0.000455415 +- 0.00203118
 ```
 
 ### Mathematica interface
@@ -309,7 +316,7 @@ Since version 2.0.0 Himalaya can be run from within Mathematica using
 the LibraryLink interface.  To load Himalaya into a Mathematica
 session, first, the file
 [source/himalaya/LibraryLink/Himalaya_LibraryLink.m](source/himalaya/LibraryLink/Himalaya_LibraryLink.m)
-must be loaded, which defines the Himalaya's Mathematica interface
+must be loaded, which defines Himalaya's Mathematica interface
 functions.  Assuming the current directory is the `build/`
 sub-directory of Himalaya, loading `Himalaya_LibraryLink.m` may be
 done by calling
@@ -386,8 +393,8 @@ The `result` contains a list with replacement rules for all loop
 corrections:
 
 ```.m
-{ hierarchyID -> 1, hierarchyName -> h32q2g, 
-  MstopMDRPrime -> {1807.42, 2176.21}, 
+{ hierarchyID -> 1, hierarchyName -> h32q2g,
+  MstopMDRPrime -> {1807.42, 2176.21},
   Mh2 -> {
     {{3.99005*10^6, -199916.}, {-199916., 18267.1}},
     {{-639.597, 38.1108}, {38.1108, 10354.7}},
