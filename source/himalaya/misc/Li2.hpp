@@ -38,7 +38,7 @@ namespace himalaya {
 double dilog(double) noexcept ATTR(const);
 
 /// complex dilogarithm
-std::complex<double> dilog(const std::complex<double>&) noexcept ATTR(const);
+std::complex<double> dilog(const std::complex<double>&) noexcept ATTR(pure);
 
 /// Clausen function Cl_2(x)
 double clausen_2(double) noexcept ATTR(const);

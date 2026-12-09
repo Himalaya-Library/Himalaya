@@ -12092,3 +12092,28 @@ TEST_CASE("test_Mathematica_values_close_to_unity")
       CHECK_CLOSE_COMPLEX(li2_c, v.second, 1e-15);
    }
 }
+
+/// Li2(z) for small complex z in a loop: guards against the complex
+/// dilog being declared __attribute__((const)), which allows the
+/// compiler to evaluate the call before its (by-reference) argument
+/// is set or to reuse results from earlier calls
+TEST_CASE("test_complex_small_arguments")
+{
+   const double args[] = {1e-20, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6};
+   const int N = sizeof(args)/sizeof(args[0]);
+   std::complex<double> li2[N];
+
+   // evaluate in a plain loop, without taking further references to
+   // the arguments (as the test macros do)
+   for (int i = 0; i < N; i++) {
+      li2[i] = himalaya::dilog(std::complex<double>(args[i], args[i]));
+   }
+
+   for (int i = 0; i < N; i++) {
+      const std::complex<double> z(args[i], args[i]);
+      // Li2(z) = z + z^2/4 + z^3/9 + O(z^4)
+      const std::complex<double> expected = z*(1.0 + z*(0.25 + z/9.0));
+      INFO("z = " << z << ", Li2(z) = " << li2[i]);
+      CHECK(std::abs(li2[i] - expected) <= 1e-15*std::abs(expected));
+   }
+}
