@@ -194,9 +194,10 @@ end function fast_cdlog
 !> @return log(z)
 !*********************************************************************
 subroutine li2c(re_in, im_in, re_out, im_out) bind(C, name="li2c_")
+  use, intrinsic :: iso_c_binding, only: c_double
   implicit none
-  double precision, intent(in) :: re_in, im_in
-  double precision, intent(out) :: re_out, im_out
+  real(c_double), intent(in) :: re_in, im_in
+  real(c_double), intent(out) :: re_out, im_out
   double complex z, l, cdli2
 
   z = dcmplx(re_in, im_in)

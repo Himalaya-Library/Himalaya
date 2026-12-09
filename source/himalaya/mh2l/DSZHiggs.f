@@ -32,15 +32,16 @@ c
      $     S11,S12,S22,atat) 
      $ bind(C, name="ddshiggs_")
       
+      use, intrinsic :: iso_c_binding, only: c_double, c_int
       implicit none
       
-      double precision t,b,A0,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv,S11
+      real(c_double) t,b,A0,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv,S11
      $     ,S12,S22
       double precision c2t,s2t,c2b,s2b,At,Ab,Xt,Xb,mt,mb,cbe,sbe,ht,hb
      $     ,k
       double precision F1t,F2t,F3t,F4t,F1b,F2b,F3b,F4b,F5,F6,Ft,Fb,Gt,Gb
      $     ,FAp
-      integer atat
+      integer(c_int) atat
       double precision, parameter :: eps_st = 1d-5
       double precision, parameter :: eps_t1 = 1d-5
       double precision, parameter :: eps_sb = 1d-8
@@ -192,14 +193,15 @@ c     end of addition by ALEX
      $     DMA, atat) 
      $ bind(C, name="ddsodd_")
       
+      use, intrinsic :: iso_c_binding, only: c_double, c_int
       implicit none
       
-      double precision t,b,A0,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv,DMA
+      real(c_double) t,b,A0,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv,DMA
       double precision c2t,s2t,c2b,s2b,At,Ab,Xt,Xb,mt,mb,cbe,sbe,ht,hb
      $     ,k
       double precision F1t,F2t,F3t,F4t,F1b,F2b,F3b,F4b,F5,F6,Ft,Fb,Gt,Gb
      $     ,FAp
-      integer atat
+      integer(c_int) atat
       double precision, parameter :: eps_st = 1d-5
       double precision, parameter :: eps_t1 = 1d-5
       double precision, parameter :: eps_sb = 1d-8
@@ -337,13 +339,14 @@ c     end of addition by ALEX
      $     S1,S2) 
      $ bind(C, name="ddstad_")
       
+      use, intrinsic :: iso_c_binding, only: c_double
       implicit none
       
-      double precision t,b,A0,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv
+      real(c_double) t,b,A0,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv
       double precision c2t,s2t,c2b,s2b,At,Ab,Xt,Xb,mt,mb,cbe,sbe,k
       double precision F1t,F2t,F3t,F4t,F1b,F2b,F3b,F4b,F5,F6,Ft,Fb,Gt,Gb
      $     ,FAp
-      double precision v1,v2,S1,S2
+      real(c_double) v1,v2,S1,S2
       double precision, parameter :: eps_st = 1d-10
       double precision, parameter :: eps_t1 = 1d-8
       double precision, parameter :: eps_sb = 1d-10
@@ -4279,15 +4282,16 @@ c     OS = renormalization scheme for 1-loop (0 = DRbar, 1 = On-Shell),
 c     Sij = 2-loop corrections to the CP-even Higgs mass matrix elements
 C     .
       
+      use, intrinsic :: iso_c_binding, only: c_double, c_int
       implicit none
       
-      integer OS
-      double precision ht,gs,k,mt,v2
-      double precision t,mg,T1,T2,st,ct,q,A,X,mu,tanb,sb,s2t,c2t
+      integer(c_int) OS
+      real(c_double) ht,gs,k,mt,v2
+      real(c_double) t,mg,T1,T2,st,ct,q,A,X,mu,tanb,sb,s2t,c2t
       double precision F1,F2,F3,sF2,sF3
       double precision DF1,DF2,DF3,DsF2,DsF3
       double precision F2_s,sF2_A,sF3_A
-      double precision S11,S22,S12,osdr
+      real(c_double) S11,S22,S12,osdr
       double precision, parameter :: pi = 3.1415926535897932d0
       
       mt = dsqrt(t)
@@ -4714,11 +4718,12 @@ c     mu = Higgs mixing parameter, tanb = tan(beta), v2 = v^2,
 c     gs = strong coupling constant,
 c     DMA = 2-loop corrections to the CP-odd Higgs mass.
       
+      use, intrinsic :: iso_c_binding, only: c_double
       implicit none
       
-      double precision ht,gs,k,mt,v2
-      double precision t,mg,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t
-      double precision FA,FA_A,DMA
+      real(c_double) ht,gs,k,mt,v2
+      real(c_double) t,mg,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t
+      real(c_double) FA,FA_A,DMA
       double precision, parameter :: pi = 3.1415926535897932d0
       
       mt = dsqrt(t)
@@ -4877,12 +4882,13 @@ c
 c     Notice: we assume that the 1-loop part is computed in terms of 
 c     running (DRbar) parameters, evaluated at the scale Q.
       
+      use, intrinsic :: iso_c_binding, only: c_double
       implicit none
       
-      double precision gs,k,mt,vv
-      double precision t,mg,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t,c2t,v1
+      real(c_double) gs,k,mt,vv
+      real(c_double) t,mg,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t,c2t,v1
      $     ,v2
-      double precision F2l,G2l,S1,S2
+      real(c_double) F2l,G2l,S1,S2
       double precision, parameter :: pi = 3.1415926535897932d0
       
       mt = dsqrt(t)
@@ -5295,9 +5301,10 @@ c
      $     S11,S12,S22) 
      $ bind(C, name="taubot_")
       
+      use, intrinsic :: iso_c_binding, only: c_double
       implicit none
       
-      double precision t,b,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv,S11,S12
+      real(c_double) t,b,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv,S11,S12
      $     ,S22
       double precision c2t,s2t,c2b,s2b,At,Ab,Xt,Xb,mt,mb,cbe,sbe,ht,hb
      $     ,k
@@ -5361,9 +5368,10 @@ c
      $     DMA) 
      $ bind(C, name="taubotodd_")
       
+      use, intrinsic :: iso_c_binding, only: c_double
       implicit none
       
-      double precision t,b,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv,DMA
+      real(c_double) t,b,T1,T2,B1,B2,st,ct,sb,cb,q,mu,tanb,vv,DMA
       double precision c2t,s2t,c2b,s2b,At,Ab,Xt,Xb,mt,mb,cbe,sbe,ht,hb
      $     ,k
       double precision F1t,F2t,F3t,F4t,F1b,F2b,F3b,F4b,F5,F6,Ft,Fb,Gt,Gb
@@ -5743,15 +5751,16 @@ c     OS = renormalization scheme for 1-loop (0 = DRbar, 1 = On-Shell),
 c     Sij = 2-loop corrections to the CP-even Higgs mass matrix elements
 C     .
       
+      use, intrinsic :: iso_c_binding, only: c_double, c_int
       implicit none
       
-      integer OS
-      double precision ht,k,mt,v2,tb
-      double precision t,mu2,A0,BL,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t
+      integer(c_int) OS
+      real(c_double) ht,k,mt,v2,tb
+      real(c_double) t,mu2,A0,BL,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t
      $     ,c2t
       double precision F1,F2,F3,dmuF2,dmuF3,dAtF2,dAtF3,DM12,DM22
       double precision DF1,DF2,DF3,DdmuF2,DdmuF3,DdAtF2,DdAtF3,F2_s
-      double precision S11,S22,S12,osdr,DMom,ShiftB,ShiftB2,ShiftB3,sw
+      real(c_double) S11,S22,S12,osdr,DMom,ShiftB,ShiftB2,ShiftB3,sw
       double precision, parameter :: pi = 3.1415926535897932d0
       
       tanb = 1d0/tb             ! swap H1 <-> H2 !!!
@@ -6511,12 +6520,13 @@ c     st = sin(theta_stau), ct = cos(theta_stau), q = Q^2 (ren. scale),
 c     mu = Higgs mixing parameter, tb = tan(beta), v2 = v^2, 
 c     DMA = 2-loop corrections to the CP-odd Higgs mass.
       
+      use, intrinsic :: iso_c_binding, only: c_double
       implicit none
       
-      double precision ht,k,mt,v2,tb
-      double precision t,mu2,A0,BL,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t
+      real(c_double) ht,k,mt,v2,tb
+      real(c_double) t,mu2,A0,BL,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t
      $     ,c2t
-      double precision FA,FA_A,DMA
+      real(c_double) FA,FA_A,DMA
       double precision, parameter :: pi = 3.1415926535897932d0
       
       tanb = 1d0/tb             ! swap H1 <-> H2 !!!
@@ -6746,12 +6756,13 @@ c
 c     Notice: we assume that the 1-loop part is computed in terms of 
 c             running (DRbar) parameters, evaluated at the scale Q.
 
+      use, intrinsic :: iso_c_binding, only: c_double
       implicit none
 
-      double precision ht,k,mt,vv,v1,v2,tb
-      double precision t,mu2,A0,BL,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t
+      real(c_double) ht,k,mt,vv,v1,v2,tb
+      real(c_double) t,mu2,A0,BL,T1,T2,st,ct,q,A,X,mu,tanb,sb,cb,s2t
      $     ,c2t
-      double precision F2l,G2l,S1,S2,sw
+      real(c_double) F2l,G2l,S1,S2,sw
       double precision, parameter :: pi = 3.1415926535897932d0
 
       tanb = 1d0/tb           ! swap H1 <-> H2 !!!
