@@ -445,7 +445,7 @@ bool HierarchyCalculator::isHierarchySuitable(const himalaya::HierarchyObject& h
       case Hierarchies::h9:
          return (Mst2 >= Msq) && ((Mst2 - Mst1) < (Mst1 - Mgl));
       case Hierarchies::h9q2:
-         return (Msq > Mst2) && ((Mst1 - Mst1) < (Mst1 - Mgl));
+         return (Msq > Mst2) && ((Mst2 - Mst1) < (Mst1 - Mgl));
    }
    return false;
 }

@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "himalaya/HierarchyCalculator.hpp"
+#include "himalaya/hierarchies/HierarchyFlags.hpp"
 
 #include <cmath>
 
@@ -147,6 +148,50 @@ TEST_CASE("test_FO_without_Yukawa_couplings")
 
    // 1-loop O(at) contribution must not vanish
    CHECK(ho.getDMh2FOAt(1) > 0.);
+}
+
+// For this point the stop mass splitting is large compared to the
+// difference between the lighter stop and the gluino mass
+// (mst1 ~ 920 GeV, mst2 ~ 2048 GeV, mg = 400 GeV), so the hierarchy h9q2
+// (expansion in small stop mass splitting) is not applicable and must
+// not be selected.
+TEST_CASE("test_h9q2_not_suitable_for_large_stop_splitting")
+{
+   const double MSQ = 5000., MS3 = 2000., tb = 10., beta = std::atan(tb);
+
+   himalaya::Parameters pars;
+   pars.scale = MS3;
+   pars.mu = MS3;
+   pars.g1 = 0.46;
+   pars.g2 = 0.65;
+   pars.g3 = 1.166;
+   pars.vd = 246*std::cos(beta);
+   pars.vu = 246*std::sin(beta);
+   pars.mq2 << MSQ*MSQ, 0, 0, 0, MSQ*MSQ, 0, 0, 0, MS3*MS3;
+   pars.md2 << MSQ*MSQ, 0, 0, 0, MSQ*MSQ, 0, 0, 0, MSQ*MSQ;
+   pars.mu2 << MSQ*MSQ, 0, 0, 0, MSQ*MSQ, 0, 0, 0, 0.25*MS3*MS3;
+   pars.ml2 << MS3*MS3, 0, 0, 0, MS3*MS3, 0, 0, 0, MS3*MS3;
+   pars.me2 = pars.ml2;
+   pars.Au << 0, 0, 0, 0, 0, 0, 0, 0, 2.5*MS3 + pars.mu/tb;
+   pars.Yu(2,2) = 0.862;
+   pars.Yd(2,2) = 0.133;
+   pars.Ye(2,2) = 0.101;
+   pars.MA = MS3;
+   pars.M1 = MS3;
+   pars.M2 = MS3;
+   pars.MG = 0.2*MS3;
+
+   auto point = pars;
+   point.validate(false);
+   const double Mst1 = point.MSt(0), Mst2 = point.MSt(1), Mgl = point.MG;
+   INFO("Mst1 = " << Mst1 << ", Mst2 = " << Mst2 << ", Mgl = " << Mgl);
+   REQUIRE(Mst2 - Mst1 > Mst1 - Mgl);
+
+   himalaya::HierarchyCalculator hc(pars, false);
+   const auto ho = hc.calculateDMh3L(false);
+
+   CHECK(ho.getSuitableHierarchy() != himalaya::hierarchies::Hierarchies::h9q2);
+   CHECK(ho.getSuitableHierarchy() != himalaya::hierarchies::Hierarchies::h9);
 }
 
 TEST_CASE("test_Himalaya_2.0_example_1")
