@@ -30,6 +30,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <Eigen/Eigenvalues>
 
@@ -64,6 +65,54 @@ double calcSmallestEigenvalue(const Eigen::Matrix2d& matrix)
 
    return smallest >= 0. ? std::sqrt(smallest)
                          : std::numeric_limits<double>::quiet_NaN();
+}
+
+/**
+ * Returns the VEV of the Higgs doublet the considered quark couples
+ * to, i.e. vu for the top (isAlphab = false) and vd for the bottom
+ * (isAlphab = true).
+ *
+ * The corrections of O(αb*αs^n) are obtained from the ones of
+ * O(αt*αs^n) by replacing the top-sector quantities by the
+ * corresponding bottom-sector quantities, vu <-> vd (i.e. tan(beta)
+ * -> 1/tan(beta)) and swapping the (1,1) and (2,2) elements of the
+ * resulting Higgs mass matrix, see toHiggsBasis().
+ */
+double calcVq(const Parameters& p, bool isAlphab) noexcept
+{
+   return isAlphab ? p.vd : p.vu;
+}
+
+/// returns tan(beta) for the top and 1/tan(beta) for the bottom sector
+double calcTanBetaq(const Parameters& p, bool isAlphab) noexcept
+{
+   return isAlphab ? p.vd / p.vu : p.vu / p.vd;
+}
+
+/// returns beta for the top and pi/2 - beta for the bottom sector
+double calcBetaq(const Parameters& p, bool isAlphab) noexcept
+{
+   return std::atan(calcTanBetaq(p, isAlphab));
+}
+
+/// prefactor of the Higgs mass matrix, 3/(2 Pi^2 vq^2)
+double calcHiggsMassMatrixPrefactorq(const Parameters& p, bool isAlphab) noexcept
+{
+   return 3. / (2 * pow2(Pi * calcVq(p, isAlphab)));
+}
+
+/**
+ * Converts a Higgs mass matrix calculated with the top-sector
+ * formulas into the (Hd, Hu) basis.  For the bottom sector
+ * (isAlphab = true) the roles of Hd and Hu are interchanged, so the
+ * diagonal elements are swapped.
+ */
+Eigen::Matrix2d toHiggsBasis(Eigen::Matrix2d m, bool isAlphab) noexcept
+{
+   if (isAlphab) {
+      std::swap(m(0,0), m(1,1));
+   }
+   return m;
 }
 
 /// set flags to omit all corrections, except O(at*as^n)
@@ -498,6 +547,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
 
    // common variables
    const double Mf = ho.getIsAlphab() ? p.Mb : p.Mt;
+   const double beta = calcBetaq(p, ho.getIsAlphab());
    const double s2f = ho.getIsAlphab() ? p.s2b : p.s2t;
    const double Msq = calcMeanMsq();
    const double lmMf = std::log(pow2(p.scale / Mf));
@@ -557,7 +607,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double Dmsqst1 = pow2(Msq) - pow2(Msf1);
             const double Dmsf12 = pow2(Msf1) - pow2(Msf2);
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
-            const H3 hier(expansionDepth, calcAsOver4Pi(), calcBeta(),
+            const H3 hier(expansionDepth, calcAsOver4Pi(), beta,
                Dmglst1, Dmsf12, Dmsqst1, lmMf, lmMsf1,
                p.MG, Mf, Msf1, Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -575,7 +625,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double Dmsqst1 = pow2(Msq) - pow2(Msf1);
             const double Dmsf12 = pow2(Msf1) - pow2(Msf2);
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
-            const H32q2g hier(expansionDepth, calcAsOver4Pi(), calcBeta(),
+            const H32q2g hier(expansionDepth, calcAsOver4Pi(), beta,
                Dmglst1, Dmsf12, Dmsqst1, lmMf, lmMsf1,
                Mf, Msf1, Msf2, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -593,7 +643,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double Dmsqst1 = pow2(Msq) - pow2(Msf1);
             const double Dmsf12 = pow2(Msf1) - pow2(Msf2);
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
-            const H3q22g hier(expansionDepth, calcAsOver4Pi(), calcBeta(),
+            const H3q22g hier(expansionDepth, calcAsOver4Pi(), beta,
                Dmglst1, Dmsf12, Dmsqst1, lmMf, lmMsf1,
                Mf, Msf1, Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -612,7 +662,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsq = std::log(pow2(p.scale / calcMeanMsq()));
             const double At = ho.getIsAlphab() ? p.Ad(2,2) : p.Au(2,2);
-            const H4 hier(expansionDepth, calcAsOver4Pi(), At, calcBeta(),
+            const H4 hier(expansionDepth, calcAsOver4Pi(), At, beta,
                lmMf, lmMsq, lmMsusy, Mf, Msusy, Msq,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
             selfEnergy11 += hier.getS1();
@@ -629,7 +679,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsf2 = std::log(pow2(p.scale / Msf2));
             const double lmMsq = std::log(pow2(p.scale / calcMeanMsq()));
-            const H5 hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmglst1,
+            const H5 hier(expansionDepth, calcAsOver4Pi(), beta, Dmglst1,
                lmMf, lmMsf1, lmMsf2, lmMsq, Mf, Msf1,
                Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -647,7 +697,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsf2 = std::log(pow2(p.scale / Msf2));
             const double lmMsq = std::log(pow2(p.scale / calcMeanMsq()));
-            const H5g1 hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmglst1,
+            const H5g1 hier(expansionDepth, calcAsOver4Pi(), beta, Dmglst1,
                lmMf, lmMsf1, lmMsf2, lmMsq, p.MG, Mf, Msf1,
                Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -665,7 +715,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsf2 = std::log(pow2(p.scale / Msf2));
             const double lmMsq = std::log(pow2(p.scale / calcMeanMsq()));
-            const H6 hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmglst2,
+            const H6 hier(expansionDepth, calcAsOver4Pi(), beta, Dmglst2,
                lmMf, lmMsf1, lmMsf2, lmMsq,
                Mf, Msf1, Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -683,7 +733,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsf2 = std::log(pow2(p.scale / Msf2));
             const double lmMsq = std::log(pow2(p.scale / calcMeanMsq()));
-            const H6g2 hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmglst2,
+            const H6g2 hier(expansionDepth, calcAsOver4Pi(), beta, Dmglst2,
                lmMf, lmMsf1, lmMsf2, lmMsq,
                p.MG, Mf, Msf1, Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -701,7 +751,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double Dmsqst2 = Msq - Msf2;
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsf2 = std::log(pow2(p.scale / Msf2));
-            const H6b hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmglst2,
+            const H6b hier(expansionDepth, calcAsOver4Pi(), beta, Dmglst2,
                Dmsqst2, lmMf, lmMsf1, lmMsf2,
                Mf, Msf1, Msf2, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -719,7 +769,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double Dmsqst2 = Msq - Msf2;
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsf2 = std::log(pow2(p.scale / Msf2));
-            const H6b2qg2 hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmglst2,
+            const H6b2qg2 hier(expansionDepth, calcAsOver4Pi(), beta, Dmglst2,
                Dmsqst2, lmMf, lmMsf1, lmMsf2,
                p.MG, Mf, Msf1, Msf2, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -737,7 +787,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double Dmsqst2 = Msq - Msf2;
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsf2 = std::log(pow2(p.scale / Msf2));
-            const H6bq22g hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmglst2,
+            const H6bq22g hier(expansionDepth, calcAsOver4Pi(), beta, Dmglst2,
                Dmsqst2, lmMf, lmMsf1, lmMsf2,
                Mf, Msf1, Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -755,7 +805,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double Dmsqst2 = Msq - Msf2;
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double lmMsf2 = std::log(pow2(p.scale / Msf2));
-            const H6bq2g2 hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmglst2,
+            const H6bq2g2 hier(expansionDepth, calcAsOver4Pi(), beta, Dmglst2,
                Dmsqst2, lmMf, lmMsf1, lmMsf2,
                p.MG, Mf, Msf1,Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -773,7 +823,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double Dmsf12 = pow2(Msf1) - pow2(Msf2);
             const double Dmsqst1 = pow2(Msq) - pow2(Msf1);
-            const H9 hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmsf12, Dmsqst1,
+            const H9 hier(expansionDepth, calcAsOver4Pi(), beta, Dmsf12, Dmsqst1,
                lmMf, lmMgl, lmMsf1,
                p.MG, Mf, Msf1, Msf2, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -791,7 +841,7 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
             const double lmMsf1 = std::log(pow2(p.scale / Msf1));
             const double Dmsf12 = pow2(Msf1) - pow2(Msf2);
             const double Dmsqst1 = pow2(Msq) - pow2(Msf1);
-            const H9q2 hier(expansionDepth, calcAsOver4Pi(), calcBeta(), Dmsf12, Dmsqst1,
+            const H9q2 hier(expansionDepth, calcAsOver4Pi(), beta, Dmsf12, Dmsqst1,
                lmMf, lmMgl, lmMsf1,
                p.MG, Mf, Msf1, Msf2, Msq, p.mu, s2f,
                ho.getMDRFlag(), loopFlags.oneLoop, loopFlags.twoLoop, loopFlags.threeLoop);
@@ -823,7 +873,8 @@ Eigen::Matrix2d HierarchyCalculator::calculateHierarchy(
    Eigen::Matrix2d higgsMassMatrix;
    higgsMassMatrix << selfEnergy11, selfEnergy12, selfEnergy12, selfEnergy22;
 
-   return calcHiggsMassMatrixPrefactor() * higgsMassMatrix;
+   return toHiggsBasis(calcHiggsMassMatrixPrefactorq(p, ho.getIsAlphab())
+                       * higgsMassMatrix, ho.getIsAlphab());
 }
 
 /**
@@ -955,14 +1006,16 @@ Eigen::Matrix2d HierarchyCalculator::shiftH3mToDRbarPrime(
       || suitableHierarchy == himalaya::hierarchies::Hierarchies::h9q2)
      ? 0 : 1;
 
-   const double tb = calcTanBeta();
+   const bool isAlphab = ho.getIsAlphab();
+   const double tb = calcTanBetaq(p, isAlphab);
 
    // stop masses
    const double Mst1 = shiftMst1ToMDR(ho, ho.getMDRFlag(), ho.getMDRFlag());
    const double Mst2 = shiftMst2ToMDR(ho, ho.getMDRFlag(), ho.getMDRFlag());
    // Hierarchy h4 only covers O(Xt^0)
+   const double Aq = isAlphab ? p.Ad(2,2) : p.Au(2,2);
    const double Xt = suitableHierarchy == himalaya::hierarchies::Hierarchies::h4
-     ? 0 : p.Au(2,2) - p.mu / tb;
+     ? 0 : Aq - p.mu / tb;
 
    // threshold for degenerate squark mass case is 1% of the stop mass
    const double eps = Mst1 * 0.01;
@@ -1046,10 +1099,11 @@ Eigen::Matrix2d HierarchyCalculator::shiftH3mToDRbarPrime(
    }
 
    // pre-factor of shift -> checked normalization against H3m normalization and they coincide
-   const double yt = sqrt2 * p.Mt / p.vu;
-   const double prefac = threeLoop * pow2(pow2(p.g3) * p.Mt * yt);
+   const double Mq = isAlphab ? p.Mb : p.Mt;
+   const double yt = sqrt2 * Mq / calcVq(p, isAlphab);
+   const double prefac = threeLoop * pow2(pow2(p.g3) * Mq * yt);
 
-   return prefac * shift;
+   return toHiggsBasis(prefac * shift, isAlphab);
 }
 
 /**
@@ -1164,11 +1218,12 @@ Eigen::Matrix2d HierarchyCalculator::getMt41L(
    using std::log;
 
    Eigen::Matrix2d Mt41L;
-   const double beta = calcBeta();
+   const double beta = calcBetaq(p, ho.getIsAlphab());
    const double Mst1 = shiftMst1ToMDR(ho, shiftOneLoop, shiftTwoLoop);
    const double Mst2 = shiftMst2ToMDR(ho, shiftOneLoop, shiftTwoLoop);
-   const double sbeta = calcSinBeta();
-   const double cbeta = calcCosBeta();
+   // sin(beta) and cos(beta) are interchanged for the bottom sector
+   const double sbeta = ho.getIsAlphab() ? calcCosBeta() : calcSinBeta();
+   const double cbeta = ho.getIsAlphab() ? calcSinBeta() : calcCosBeta();
    const double Mt = ho.getIsAlphab() ? p.Mb : p.Mt;
    const double s2t = ho.getIsAlphab() ? p.s2b : p.s2t;
 
@@ -1217,7 +1272,8 @@ Eigen::Matrix2d HierarchyCalculator::getMt41L(
       pow2(Mst2) * log(Mst1) - pow2(Mst1) * log(Mst2) -
       pow2(Mst2) * log(Mst2)) * pow4(s2t)) / 16.);
 
-   return calcHiggsMassMatrixPrefactor() * Mt41L;
+   return toHiggsBasis(calcHiggsMassMatrixPrefactorq(p, ho.getIsAlphab()) * Mt41L,
+                       ho.getIsAlphab());
 }
 
 /**
@@ -1241,16 +1297,16 @@ HierarchyCalculator::getMt42L(const himalaya::HierarchyObject& ho,
    const double MG = p.MG;
    const double scale2 = pow2(p.scale);
    const double mu = - p.mu; // note the sign difference in mu
-   const double tanb = calcTanBeta();
+   const double tanb = calcTanBetaq(p, ho.getIsAlphab());
    const double v2 = calcV2();
    const double g3 = p.g3;
    const int include_heavy_higgs = 0;
 
-   Eigen::Matrix2d Mt42L = mh2l::delta_mh2_2loop_at_as(
+   const Eigen::Matrix2d Mt42L = mh2l::delta_mh2_2loop_at_as(
       Mt2, MG, Mst12, Mst22, st, ct, scale2, mu, tanb, v2, g3,
       include_heavy_higgs);
 
-   return Mt42L;
+   return toHiggsBasis(Mt42L, ho.getIsAlphab());
 }
 
 /**

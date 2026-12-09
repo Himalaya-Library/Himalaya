@@ -18,6 +18,7 @@ function(add_himalaya_test name)
 endfunction()
 
 add_himalaya_test(test_benchmark)
+add_himalaya_test(test_alpha_b)
 add_himalaya_test(test_example)
 add_himalaya_test(test_EFT_expressions)
 add_himalaya_test(test_FO_expressions)
