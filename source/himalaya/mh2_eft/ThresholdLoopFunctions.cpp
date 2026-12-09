@@ -230,61 +230,49 @@ static double F8_1_1(double x1, double x2) noexcept
 {
    const double d1 = (x1 - 1)*(x1 + 1);
    const double d2 = (x2 - 1)*(x2 + 1);
-   const double d12 = sqr(d1);
-   const double d22 = sqr(d2);
-   const double d13 = d1*d12;
-   const double d23 = d2*d22;
-   const double d14 = sqr(d12);
-   const double d24 = sqr(d22);
 
-   return 1 + 2/3.*(d1 + d2) + 1/6.*(-d12 - d1*d2 - d22)
-      + (d13 + d12*d2 + d1*d22 + d23)/15.
-      + (-d14 - d13*d2 - d12*d22 - d1*d23 - d24)/30.;
+   // coefficients depend only on the total order in d1 and d2
+   const double c4 = -1/30.;
+   const double c3 = 1/15. + d2*c4;
+   const double c2 = -1/6. + d2*c3;
+   const double c1 = 2/3. + d2*c2;
+   const double c0 = 1 + d2*c1;
+
+   return c0 + d1*(c1 + d1*(c2 + d1*(c3 + d1*c4)));
 }
 
 /// F8(x1,x2) in the limit x1 -> 1, x2 != 1
 static double F8_1_x2(double x1, double x2) noexcept
 {
    const double x22 = sqr(x2);
-   const double d = (x1 - 1)*(x1 + 1);
-   const double d2 = sqr(d);
-   const double d3 = d*d2;
-   const double d4 = sqr(d2);
    const double y = (x2 - 1)*(x2 + 1);
-   const double y2 = sqr(y);
-   const double y3 = y*y2;
-   const double y4 = sqr(y2);
-   const double y5 = y2*y3;
-   const double y6 = sqr(y3);
+   const double t = (x1 - 1)*(x1 + 1)/y;
    const double lx22 = logsqr(x2);
 
-   return
-      - 2 + 2*(1 + x22*(-1 + lx22*x22))/y2
-      + d*(-1 + x22*(4 + x22*(-3 + 2*lx22)))/y3
-      + d2*(-1 + x22*(6 + x22*(-3 + 6*lx22 + -2*x22)))/(3*y4)
-      + d3*(-1 + x22*(8 + x22*(12*lx22 + x22*(-8 + x22))))/(6*y5)
-      + d4*(-3 + x22*(30 + x22*(20 + 60*lx22 + x22*(-60 + x22*(15 - 2*x22)))))/(30*y6);
+   return - 2 + (
+      2*(1 + x22*(-1 + lx22*x22))
+      + t*((-1 + x22*(4 + x22*(-3 + 2*lx22)))
+      + t*((-1 + x22*(6 + x22*(-3 + 6*lx22 - 2*x22)))/3
+      + t*((-1 + x22*(8 + x22*(12*lx22 + x22*(-8 + x22))))/6
+      + t*(-3 + x22*(30 + x22*(20 + 60*lx22 + x22*(-60 + x22*(15 - 2*x22)))))/30)))
+   )/sqr(y);
 }
 
 // F8(x1,x2) in the limit x1 -> x2, x2 != 1
 static double F8_x1_x2(double x1, double x2) noexcept
 {
    const double x22 = sqr(x2);
-   const double d = (x1 - x2)*(x1 + x2);
-   const double d2 = sqr(d);
-   const double d3 = d*d2;
    const double y = (x2 - 1)*(x2 + 1);
-   const double y2 = sqr(y);
-   const double y3 = y*y2;
-   const double y4 = sqr(y2);
-   const double y5 = y2*y3;
+   const double t = (x1 - x2)*(x1 + x2)/y;
+   const double s = t/x22;
    const double lx22 = std::log(x22);
 
-   return
-      + 2*((-2 + x22)*x22*lx22 + y)/y2
-      + d*(3 + x22*(-4 + x22) + 2*lx22)/y3
-      + d2*(-2 + x22*(-3 - 6*lx22 + x22*(6 - x22)))/(3*x22*y4)
-      + d3*(-1 + x22*(8 + x22*(12*lx22 + x22*(-8 + x22))))/(6*x22*x22*y5);
+   return (
+      2*((-2 + x22)*x22*lx22 + y)
+      + t*((3 + x22*(-4 + x22) + 2*lx22)
+      + s*((-2 + x22*(-3 - 6*lx22 + x22*(6 - x22)))/3
+      + s*(-1 + x22*(8 + x22*(12*lx22 + x22*(-8 + x22))))/6))
+   )/sqr(y);
 }
 
 double F8(double x1, double x2) noexcept
@@ -329,63 +317,48 @@ static double F9_1_1(double x1, double x2) noexcept
 {
    const double d1 = (x1 - 1)*(x1 + 1);
    const double d2 = (x2 - 1)*(x2 + 1);
-   const double d12 = sqr(d1);
-   const double d22 = sqr(d2);
-   const double d13 = d1*d12;
-   const double d23 = d2*d22;
-   const double d14 = sqr(d12);
-   const double d24 = sqr(d22);
 
-   return 1
-      + 1/3.*(-d2 - d1)
-      + 1/6.*(d12 + d1*d2 + d22)
-      + 1/10.*(-d13 - d12*d2 - d1*d22 - d23)
-      + 1/15.*(d14 + d13*d2 + d12*d22 + d1*d23 + d24);
+   // coefficients depend only on the total order in d1 and d2
+   const double c4 = 1/15.;
+   const double c3 = -1/10. + d2*c4;
+   const double c2 = 1/6. + d2*c3;
+   const double c1 = -1/3. + d2*c2;
+   const double c0 = 1 + d2*c1;
+
+   return c0 + d1*(c1 + d1*(c2 + d1*(c3 + d1*c4)));
 }
 
 /// F9(x1,x2) in the limit x1 -> 1
 static double F9_1_x2(double x1, double x2) noexcept
 {
    const double x22 = sqr(x2);
-   const double d = (x1 - 1)*(x1 + 1);
-   const double d2 = sqr(d);
-   const double d3 = d*d2;
-   const double d4 = sqr(d2);
    const double y = (x2 - 1)*(x2 + 1);
-   const double y2 = sqr(y);
-   const double y3 = y*y2;
-   const double y4 = sqr(y2);
-   const double y5 = y2*y3;
-   const double y6 = sqr(y3);
+   const double t = (x1 - 1)*(x1 + 1)/y;
    const double lx22 = logsqr(x2);
 
-   return
-      + 2*(1 + x22*(-1 + lx22))/y2
-      + d*(1 + x22*(2*lx22 - x22))/y3
-      + d2*(2 + x22*(3 + 6*lx22 + x22*(-6 + x22)))/(3*y4)
-      + d3*(3 + x22*(10 + 12*lx22 + x22*(-18 + x22*(6 - x22))))/(6*y5)
-      + d4*(12 + x22*(65 + 60*lx22 + x22*(-120 + x22*(60 + x22*(-20 + 3*x22)))))/(30*y6);
+   return (
+      2*(1 + x22*(-1 + lx22))
+      + t*((1 + x22*(2*lx22 - x22))
+      + t*((2 + x22*(3 + 6*lx22 + x22*(-6 + x22)))/3
+      + t*((3 + x22*(10 + 12*lx22 + x22*(-18 + x22*(6 - x22))))/6
+      + t*(12 + x22*(65 + 60*lx22 + x22*(-120 + x22*(60 + x22*(-20 + 3*x22)))))/30)))
+   )/sqr(y);
 }
 
 /// F9(x1,x2) in the limit x1 -> x2, x2 != 0
 static double F9_x1_x2(double x1, double x2) noexcept
 {
    const double x22 = sqr(x2);
-   const double d = (x1 - x2)*(x1 + x2);
-   const double d2 = sqr(d);
-   const double d3 = d*d2;
    const double y = (x2 - 1)*(x2 + 1);
-   const double y2 = sqr(y);
-   const double y3 = y*y2;
-   const double y4 = sqr(y2);
-   const double y5 = y2*y3;
+   const double s = (x1 - x2)*(x1 + x2)/(x22*y);
    const double lx22 = std::log(x22);
 
-   return
-      + 2*(y - lx22)/y2
-      + d*(1 + x22*(2*lx22 - x22))/(x22*y3)
-      + d2*(1 + x22*(-6 + x22*(3 - 6*lx22 + 2*x22)))/(3*x22*x22*y4)
-      + d3*(1 + x22*(-6 + x22*(18 + x22*(-10 + 12*lx22 - 3*x22))))/(6*x22*x22*x22*y5);
+   return (
+      2*(y - lx22)
+      + s*((1 + x22*(2*lx22 - x22))
+      + s*((1 + x22*(-6 + x22*(3 - 6*lx22 + 2*x22)))/3
+      + s*(1 + x22*(-6 + x22*(18 + x22*(-10 + 12*lx22 - 3*x22))))/6))
+   )/sqr(y);
 }
 
 double F9(double x1, double x2) noexcept
@@ -545,67 +518,49 @@ static double f5_1_1(double r1, double r2) noexcept
 {
    const double d1 = r1 - 1;
    const double d2 = r2 - 1;
-   const double d12 = sqr(d1);
-   const double d22 = sqr(d2);
-   const double d13 = d1*d12;
-   const double d23 = d2*d22;
-   const double d14 = sqr(d12);
-   const double d24 = sqr(d22);
 
-   return 1
-      + 3./8.*(d1 + d2)
-      + 1./40.*(d12 + d1*d2 + d22)
-      + 1./20.*(-d13 - d12*d2 - d1*d22 - d23)
-      + 1./280.*(9*(d14 + d13*d2 + d12*d22 + d1*d23 + d24));
+   // coefficients depend only on the total order in d1 and d2
+   const double c4 = 9./280;
+   const double c3 = -1./20 + d2*c4;
+   const double c2 = 1./40 + d2*c3;
+   const double c1 = 3./8 + d2*c2;
+   const double c0 = 1 + d2*c1;
+
+   return c0 + d1*(c1 + d1*(c2 + d1*(c3 + d1*c4)));
 }
 
 /// f5(r1,r2) in the limit r1 -> 1, r2 != 1
 static double f5_1_r2(double r1, double r2) noexcept
 {
-   const double d1 = r1 - 1;
    const double d2 = r2 - 1;
-   const double d12 = sqr(d1);
-   const double d13 = d12*d1;
-   const double d14 = d13*d1;
-   const double d22 = sqr(d2);
-   const double d23 = d22*d2;
-   const double d24 = d23*d2;
-   const double d25 = d24*d2;
-   const double d26 = d25*d2;
-   const double d27 = d26*d2;
+   const double t = (r1 - 1)/d2;
    const double y = 1 + r2;
-   const double y2 = sqr(y);
    const double r22 = sqr(r2);
    const double lr22 = logsqr(r2);
 
-   return
-      + (-3 + r2*(3 + r2*(6 + r2*(3*lr22 + r2*(-3 + (-3 + 3*lr22)*r2)))))/(4.*d23*y2)
-      + d1*(1 + r2*(-1 + r2*(-2 + r2*(8 + 3*lr22 + r2*(1 + (-7 + 3*lr22)*r2)))))/(4.*d24*y2)
-      + d12*(-1 + r2*(4 + r2*(-1 + r2*(4 + 6*lr22 + r2*(5 + (-8 + 6*lr22 - 3*r2)*r2)))))/(8.*d25*y2)
-      + d13*(-4 + r2*(17 + r2*(-4 + r2*(25 + 30*lr22 + r2*(20 + r2*(-41 + 30*lr22 + (-12 - r2)*r2))))))/(40.*d26*y2)
-      + d14*(-2 + r2*(9 + r2*(4 + r2*(33 + 30*lr22 + r22*(-33 + 30*lr22 + r2*(-4 + r2*(-9 + 2*r2)))))))/(40.*d27*y2);
+   return (
+      (-3 + r2*(3 + r2*(6 + r2*(3*lr22 + r2*(-3 + (-3 + 3*lr22)*r2)))))/4
+      + t*((1 + r2*(-1 + r2*(-2 + r2*(8 + 3*lr22 + r2*(1 + (-7 + 3*lr22)*r2)))))/4
+      + t*((-1 + r2*(4 + r2*(-1 + r2*(4 + 6*lr22 + r2*(5 + (-8 + 6*lr22 - 3*r2)*r2)))))/8
+      + t*((-4 + r2*(17 + r2*(-4 + r2*(25 + 30*lr22 + r2*(20 + r2*(-41 + 30*lr22 + (-12 - r2)*r2))))))/40
+      + t*(-2 + r2*(9 + r2*(4 + r2*(33 + 30*lr22 + r22*(-33 + 30*lr22 + r2*(-4 + r2*(-9 + 2*r2)))))))/40)))
+   )/(cube(d2)*sqr(y));
 }
 
 /// f5(r1,r2) in the limit r1 -> r2
 static double f5_r1_r2(double r1, double r2) noexcept
 {
-   const double d = r1 - r2;
-   const double d2 = sqr(d);
-   const double d3 = d2*d;
    const double r22 = sqr(r2);
    const double y = r22 - 1;
-   const double y3 = sqr(y)*y;
-   const double y4 = y3*y;
-   const double y5 = y4*y;
-   const double y6 = y5*y;
+   const double t = (r1 - r2)/y;
    const double lr22 = std::log(r22);
 
    return 0.75*(
-      + (-1 + r22*(-5 - 3*lr22 + r22*(5 - 6*lr22 + (1 + lr22)*r22)))/y3
-      + d*r2*(11 + 3*lr22 + r22*(3 + 18*lr22 + r22*(-15 + 3*lr22 + r22)))/y4
-      + d2*(-17 - 3*lr22 + r22*(-116 - 75*lr22 + r22*(90 - 105*lr22 + r22*(44 - 9*lr22 - r22))))/(3.*y5)
-      + d3*(3 + r22*(273 + 90*lr22 + r22*(314 + 510*lr22 + r22*(-498 + 342*lr22 + r22*(-93 + 18*lr22 + r22)))))/(6.*r2*y6)
-   );
+      (-1 + r22*(-5 - 3*lr22 + r22*(5 - 6*lr22 + (1 + lr22)*r22)))
+      + t*(r2*(11 + 3*lr22 + r22*(3 + 18*lr22 + r22*(-15 + 3*lr22 + r22)))
+      + t*((-17 - 3*lr22 + r22*(-116 - 75*lr22 + r22*(90 - 105*lr22 + r22*(44 - 9*lr22 - r22))))/3
+      + t*(3 + r22*(273 + 90*lr22 + r22*(314 + 510*lr22 + r22*(-498 + 342*lr22 + r22*(-93 + 18*lr22 + r22)))))/(6*r2)))
+   )/cube(y);
 }
 
 /// f5(r1,r2) in the limit r1 -> 1 and r2 -> -1
@@ -721,51 +676,32 @@ static double f6_1_r2(double r1, double r2) noexcept
    const double r22 = sqr(r2);
    const double lr22 = logsqr(r2);
    const double y = 1 + r2;
-   const double y2 = sqr(y);
    const double z = r2 - 1;
-   const double z2 = sqr(z);
-   const double z3 = z2*z;
-   const double z4 = z3*z;
-   const double z5 = z4*z;
-   const double z6 = z5*z;
-   const double z7 = z6*z;
-   const double d = r1 - 1;
-   const double d2 = sqr(d);
-   const double d3 = d2*d;
-   const double d4 = d3*d;
+   const double t = (r1 - 1)/z;
 
-   return
-      (-3 + r22*(6 + r2*(6 + r2*(-3 + r2*(-6 + 6*lr22)))))/(7.*z3*y2)
-      + d*(4 + r2*(-7 + r2*(-8 + r2*(20 + r2*(4 + r2*(-13 + 6*lr22))))))/(7.*z4*y2)
-      + d2*r2*(1 + r2*(-4 + r2*(4 + r2*(8 + r2*(-5 - 4*r2 + 6*lr22)))))/(7.*z5*y2)
-      + d3*(-2 + r2*(11 + r2*(-22 + r2*(10 + r2*(50 + r2*(-23 + r2*(-26 + 2*r2) + 30*lr22))))))/(35.*z6*y2)
-      + d4*(-3 + r2*(18 + r2*(-40 + r2*(24 + r2*(90 + r2*(-42 + r2*(-48 + r22) + 60*lr22))))))/(70.*z7*y2);
+   return (
+      (-3 + r22*(6 + r2*(6 + r2*(-3 + r2*(-6 + 6*lr22)))))/7
+      + t*((4 + r2*(-7 + r2*(-8 + r2*(20 + r2*(4 + r2*(-13 + 6*lr22))))))/7
+      + t*(r2*(1 + r2*(-4 + r2*(4 + r2*(8 + r2*(-5 - 4*r2 + 6*lr22)))))/7
+      + t*((-2 + r2*(11 + r2*(-22 + r2*(10 + r2*(50 + r2*(-23 + r2*(-26 + 2*r2) + 30*lr22))))))/35
+      + t*(-3 + r2*(18 + r2*(-40 + r2*(24 + r2*(90 + r2*(-42 + r2*(-48 + r22) + 60*lr22))))))/70)))
+   )/(cube(z)*sqr(y));
 }
 
 static double f6_r1_r2(double r1, double r2) noexcept
 {
-   const double d = r1 - r2;
-   const double d2 = sqr(d);
-   const double d3 = d2*d;
-   const double d4 = d3*d;
    const double r22 = sqr(r2);
    const double y = r22 - 1;
-   const double y2 = sqr(y);
-   const double y3 = y2*y;
-   const double y4 = y3*y;
-   const double y5 = y4*y;
-   const double y6 = y5*y;
-   const double y7 = y6*y;
+   const double t = (r1 - r2)/y;
    const double lr22 = std::log(r22);
 
-   return
-      6./7. * (
-          r22*(-3 + r22*(2 - 5*lr22 + (1 + lr22)*r22))/y3
-          + d*r2*(3 + r22*(7 + 10*lr22 + r22*(-11 + 2*lr22 + r22)))/y4
-          + d2*(-3 + r22*(-62 - 30*lr22 + r22*(36 - 60*lr22 + r22*(30 - 6*lr22 - r22))))/(3.*y5)
-          + d3*r2*(107 + 30*lr22 + r22*(206 + 240*lr22 + r22*(-252 + 198*lr22 + r22*(-62 + 12*lr22 + r22))))/(6.*y6)
-          + d4*(-167 - 30*lr22 + r22*(-2215 - 1050*lr22 + r22*(-510 - 3150*lr22 + r22*(2570 - 1470*lr22 + r22*(325 - 60*lr22 - 3*r22)))))/(30.*y7)
-      );
+   return 6./7.*(
+      r22*(-3 + r22*(2 - 5*lr22 + (1 + lr22)*r22))
+      + t*(r2*(3 + r22*(7 + 10*lr22 + r22*(-11 + 2*lr22 + r22)))
+      + t*((-3 + r22*(-62 - 30*lr22 + r22*(36 - 60*lr22 + r22*(30 - 6*lr22 - r22))))/3
+      + t*(r2*(107 + 30*lr22 + r22*(206 + 240*lr22 + r22*(-252 + 198*lr22 + r22*(-62 + 12*lr22 + r22))))/6
+      + t*(-167 - 30*lr22 + r22*(-2215 - 1050*lr22 + r22*(-510 - 3150*lr22 + r22*(2570 - 1470*lr22 + r22*(325 - 60*lr22 - 3*r22)))))/30)))
+   )/cube(y);
 }
 
 /// f6(r1,r2) in the limit r1 -> 1 and r2 -> -1
@@ -876,55 +812,36 @@ static double f7_1_r2(double r1, double r2) noexcept
       return f7_0_1(r2, r1);
    }
 
-   const double d = r1 - 1;
-   const double d2 = sqr(d);
-   const double d3 = d2*d;
-   const double d4 = d3*d;
    const double y = r2 - 1;
-   const double y2 = sqr(y);
-   const double y3 = y2*y;
-   const double y4 = y3*y;
-   const double y5 = y4*y;
-   const double y6 = y5*y;
-   const double y7 = y6*y;
+   const double t = (r1 - 1)/y;
    const double z = 1 + r2;
-   const double z2 = sqr(z);
    const double r22 = sqr(r2);
    const double lr22 = logsqr(r2);
 
-   return
-      (-3 + r2*(6 + r2*(6 + (-6 + 6*lr22 - 3*r2)*r2)))/(y3*z2)
-      + d*(-2 + r2*(5 + r2*(4 + r2*(-4 + 6*lr22 + (-2 - r2)*r2))))/(y4*z2)
-      + d2*(-1 + r2*(3 + r2*(3 + r2*(6*lr22 + r2*(-3 + (-3 + r2)*r2)))))/(y5*z2)
-      + d3*(-2 + r2*(6 + r2*(18 + r2*(15 + 30*lr22 + r2*(-30 + r2*(-18 + (14 - 3*r2)*r2))))))/(5.*y6*z2)
-      + d4*(-1 + r22*(48 + r2*(42 + 60*lr22 + r2*(-90 + r2*(-24 + r2*(40 + r2*(-18 + 3*r2)))))))/(10.*y7*z2);
+   return (
+      (-3 + r2*(6 + r2*(6 + (-6 + 6*lr22 - 3*r2)*r2)))
+      + t*((-2 + r2*(5 + r2*(4 + r2*(-4 + 6*lr22 + (-2 - r2)*r2))))
+      + t*((-1 + r2*(3 + r2*(3 + r2*(6*lr22 + r2*(-3 + (-3 + r2)*r2)))))
+      + t*((-2 + r2*(6 + r2*(18 + r2*(15 + 30*lr22 + r2*(-30 + r2*(-18 + (14 - 3*r2)*r2))))))/5
+      + t*(-1 + r22*(48 + r2*(42 + 60*lr22 + r2*(-90 + r2*(-24 + r2*(40 + r2*(-18 + 3*r2)))))))/10)))
+   )/(cube(y)*sqr(z));
 }
 
 /// f7(r1,r2) in the limit r1 -> r2
 static double f7_r1_r2(double r1, double r2) noexcept
 {
-   const double d = r1 - r2;
-   const double d2 = sqr(d);
-   const double d3 = d2*d;
-   const double d4 = d3*d;
    const double r22 = sqr(r2);
    const double y = r22 - 1;
-   const double y2 = sqr(y);
-   const double y3 = y2*y;
-   const double y4 = y3*y;
-   const double y5 = y4*y;
-   const double y6 = y5*y;
-   const double y7 = y6*y;
+   const double t = (r1 - r2)/y;
    const double lr22 = std::log(r22);
 
-   const double res =
-      (-1 + r22*(-2 - 3*lr22 + (3 - lr22)*r22))/y3
-      + d*r2*(8 + 3*lr22 + r22*(-4 + 8*lr22 + (-4 + lr22)*r22))/y4
-      + d2*(-14 - 3*lr22 + r22*(-54 - 45*lr22 + r22*(54 - 45*lr22 + (14 - 3*lr22)*r22)))/(3.*y5)
-      + d3*(3 + r22*(166 + 60*lr22 + r22*(108 + 270*lr22 + r22*(-246 + 144*lr22 + (-31 + 6*lr22)*r22))))/(6.*r2*y6)
-      + d4*(3 + r22*(-325 - 60*lr22 + r22*(-2570 - 1470*lr22 + r22*(510 - 3150*lr22 + r22*(2215 - 1050*lr22 + (167 - 30*lr22)*r22)))))/(30.*r22*y7);
-
-   return 6*res;
+   return 6*(
+      (-1 + r22*(-2 - 3*lr22 + (3 - lr22)*r22))
+      + t*(r2*(8 + 3*lr22 + r22*(-4 + 8*lr22 + (-4 + lr22)*r22))
+      + t*((-14 - 3*lr22 + r22*(-54 - 45*lr22 + r22*(54 - 45*lr22 + (14 - 3*lr22)*r22)))/3
+      + t*((3 + r22*(166 + 60*lr22 + r22*(108 + 270*lr22 + r22*(-246 + 144*lr22 + (-31 + 6*lr22)*r22))))/(6*r2)
+      + t*(3 + r22*(-325 - 60*lr22 + r22*(-2570 - 1470*lr22 + r22*(510 - 3150*lr22 + r22*(2215 - 1050*lr22 + (167 - 30*lr22)*r22)))))/(30*r22))))
+   )/cube(y);
 }
 
 /// f7(r1,r2) in the limit r1 -> 1 and r2 -> -1
@@ -1036,53 +953,36 @@ static double f8_1_r2(double r1, double r2) noexcept
       return f8_0_1(r2, r1);
    }
 
-   const double d1 = r1 - 1;
-   const double d12 = sqr(d1);
-   const double d13 = d12*d1;
-   const double d14 = d13*d1;
    const double y = 1 + r2;
-   const double y2 = sqr(y);
    const double d2 = r2 - 1;
-   const double d22 = sqr(d2);
-   const double d23 = d22*d2;
-   const double d24 = d23*d2;
-   const double d25 = d24*d2;
-   const double d26 = d25*d2;
-   const double d27 = d26*d2;
+   const double t = (r1 - 1)/d2;
    const double r22 = sqr(r2);
    const double lr22 = logsqr(r2);
 
-   return
-      (-3 + r22*(12 + (-9 + 6*lr22)*r22))/(4.*d23*y2)
-      + d1*(1 + r2*(-4 + r2*(4 + r2*(8 + (-5 + 6*lr22 - 4*r2)*r2))))/(4.*d24*y2)
-      + d12*(1 + r2*(-4 + r2*(4 + r2*(8 + (-5 + 6*lr22 - 4*r2)*r2))))/(4.*d25*y2)
-      + d13*(3 + r2*(-14 + r2*(18 + r2*(30 + r2*(-15 + 30*lr22 + r2*(-18 + r2*(-6 + 2*r2)))))))/(20.*d26*y2)
-      + d14*(3 + r2*(-16 + r2*(24 + r2*(48 + r2*(60*lr22 + r2*(-48 + r2*(-24 + (16 - 3*r2)*r2)))))))/(40.*d27*y2);
+   return (
+      (-3 + r22*(12 + (-9 + 6*lr22)*r22))/4
+      + t*((1 + r2*(-4 + r2*(4 + r2*(8 + (-5 + 6*lr22 - 4*r2)*r2))))/4
+      + t*((1 + r2*(-4 + r2*(4 + r2*(8 + (-5 + 6*lr22 - 4*r2)*r2))))/4
+      + t*((3 + r2*(-14 + r2*(18 + r2*(30 + r2*(-15 + 30*lr22 + r2*(-18 + r2*(-6 + 2*r2)))))))/20
+      + t*(3 + r2*(-16 + r2*(24 + r2*(48 + r2*(60*lr22 + r2*(-48 + r2*(-24 + (16 - 3*r2)*r2)))))))/40)))
+   )/(cube(d2)*sqr(y));
 }
 
 /// f8(r1,r2) in the limit r1 -> r2
 static double f8_r1_r2(double r1, double r2) noexcept
 {
-   const double d = r1 - r2;
-   const double d2 = sqr(d);
-   const double d3 = d2*d;
-   const double d4 = d3*d;
    const double r22 = sqr(r2);
    const double y = r22 - 1;
-   const double y2 = sqr(y);
-   const double y3 = y2*y;
-   const double y4 = y3*y;
-   const double y5 = y4*y;
-   const double y6 = y5*y;
-   const double y7 = y6*y;
+   const double t = (r1 - r2)/y;
    const double lr22 = std::log(r22);
 
-   return
-      (r2*(-3 + r22*(-6*lr22 + 3*r22)))/y3
-      + d*(3 + r22*(27 + 18*lr22 + r22*(-27 + 18*lr22 - 3*r22)))/(2.*y4)
-      + d2*r2*(-19 - 6*lr22 + r22*(-9 - 30*lr22 + r22*(27 - 12*lr22 + r22)))/y5
-      + d3*(31 + 6*lr22 + r22*(246 + 144*lr22 + r22*(-108 + 270*lr22 + r22*(-166 + 60*lr22 - 3*r22))))/(4.*y6)
-      + d4*(-3 + r22*(-285 - 90*lr22 + r22*(-570 - 630*lr22 + r22*(570 - 630*lr22 + r22*(285 - 90*lr22 + 3*r22)))))/(5.*r2*y7);
+   return (
+      r2*(-3 + r22*(-6*lr22 + 3*r22))
+      + t*((3 + r22*(27 + 18*lr22 + r22*(-27 + 18*lr22 - 3*r22)))/2
+      + t*(r2*(-19 - 6*lr22 + r22*(-9 - 30*lr22 + r22*(27 - 12*lr22 + r22)))
+      + t*((31 + 6*lr22 + r22*(246 + 144*lr22 + r22*(-108 + 270*lr22 + r22*(-166 + 60*lr22 - 3*r22))))/4
+      + t*(-3 + r22*(-285 - 90*lr22 + r22*(-570 - 630*lr22 + r22*(570 - 630*lr22 + r22*(285 - 90*lr22 + 3*r22)))))/(5*r2))))
+   )/cube(y);
 }
 
 /// f8(r1,r2) in the limit r1 -> 1 and r2 -> -1
