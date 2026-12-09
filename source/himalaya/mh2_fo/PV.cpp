@@ -164,9 +164,20 @@ double b0(double p2, double m12, double m22, double q2) noexcept
       return 1 - std::log(m22 / q2) + m12 * std::log(m22 / m12) / (m12 - m22);
    }
 
+   // B0(p2, 0, m22) = 2 - log(m22/q2) + (m22 - p2)/p2*log(|m22 - p2|/m22)
    if (m12 < EPSTOL * EPSTOL * m22) {
-      const double del = std::hypot(m22 - p2, EPSTOL * m22);
-      return 2 - std::log(m22 / q2) + (m22 - p2) / p2 * std::log(del / p2);
+      const double x = p2 / m22;
+      double f = 0;
+      if (x < 1e-4) {
+         f = -1 + x*(1./2 + x*(1./6 + x*(1./12 + x*(1./20))));
+      } else if (std::abs(1 - x) < EPSTOL) {
+         f = 0;
+      } else if (x < 1) {
+         f = (1 - x)/x*std::log1p(-x);
+      } else {
+         f = (1 - x)/x*std::log(x - 1);
+      }
+      return 2 - std::log(m22 / q2) + f;
    }
 
    const double s = p2 - m22 + m12;
