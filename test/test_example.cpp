@@ -128,6 +128,27 @@ himalaya::Parameters make_point(double MS, double xt, double tb)
    return pars;
 }
 
+// The SPS1a point sets the masses Mt, Mb, but not the Yukawa
+// couplings.  This test ensures that the fixed-order corrections,
+// which are calculated from the Yukawa couplings, are finite and
+// contain the top-quark contribution.
+TEST_CASE("test_FO_without_Yukawa_couplings")
+{
+   const himalaya::Parameters pars = setup_SPS1a();
+
+   himalaya::HierarchyCalculator hc(pars, false);
+   const himalaya::HierarchyObject ho = hc.calculateDMh3L(false);
+
+   for (int i = 0; i < 3; i++) {
+      INFO("loop order " << i);
+      CHECK(std::isfinite(ho.getDMh2FO(i)));
+      CHECK(std::isfinite(ho.getDMh2FOAt(i)));
+   }
+
+   // 1-loop O(at) contribution must not vanish
+   CHECK(ho.getDMh2FOAt(1) > 0.);
+}
+
 TEST_CASE("test_Himalaya_2.0_example_1")
 {
    // create parameter point

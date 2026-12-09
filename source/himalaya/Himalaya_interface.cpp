@@ -183,6 +183,20 @@ void Parameters::validate(bool verbose)
       throw std::runtime_error("Invalid value of vd given!");
    }
 
+   // calculate 3rd generation Yukawa couplings from the given masses,
+   // if the Yukawa couplings are not given.  The fixed-order
+   // calculation (mh2_fo) uses the Yukawa couplings, while all other
+   // parts use the masses.
+   if (Yu(2,2) == 0. && !std::isnan(Mt)) {
+      Yu(2,2) = sqrt2*std::abs(Mt)/vu;
+   }
+   if (Yd(2,2) == 0. && !std::isnan(Mb)) {
+      Yd(2,2) = sqrt2*std::abs(Mb)/vd;
+   }
+   if (Ye(2,2) == 0. && !std::isnan(Mtau)) {
+      Ye(2,2) = sqrt2*std::abs(Mtau)/vd;
+   }
+
    // calculate all other masses
    if (std::isnan(MW)) {
       MW = 0.5*g2*std::sqrt(calc_v2(vu, vd));

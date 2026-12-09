@@ -2,6 +2,8 @@
 
 #include "himalaya/Himalaya_interface.hpp"
 
+#include <cmath>
+
 #define CHECK_CLOSE(a,b,eps) CHECK((a) == doctest::Approx(b).epsilon(eps))
 
 namespace {
@@ -115,4 +117,34 @@ TEST_CASE("test_sfermion_ordering")
    CHECK_CLOSE(point.theta_t, pi/4, 0.001);
    CHECK_CLOSE(point.theta_b, pi/4, 0.001);
    CHECK_CLOSE(point.theta_tau, pi/4, 0.001);
+}
+
+// This test ensures that the 3rd generation Yukawa couplings are
+// calculated from the given masses, if the Yukawa couplings are not
+// given.  Otherwise, the fixed-order calculation (which uses the
+// Yukawa couplings) would be performed with vanishing Yukawa
+// couplings.
+TEST_CASE("test_yukawas_from_masses")
+{
+   const double sqrt2 = std::sqrt(2.);
+
+   SUBCASE("masses given, Yukawa couplings not given") {
+      auto point = test_stop_mixing(); // sets Mt and Mb, but not Mtau
+      point.validate(false);
+
+      CHECK_CLOSE(point.Yu(2,2), sqrt2*point.Mt/point.vu, 1e-15);
+      CHECK_CLOSE(point.Yd(2,2), sqrt2*point.Mb/point.vd, 1e-15);
+      CHECK(point.Mtau == 0.);
+      CHECK(point.Ye(2,2) == 0.);
+   }
+
+   SUBCASE("given Yukawa couplings are not overwritten") {
+      auto point = test_stop_mixing();
+      point.Yu(2,2) = 0.9;
+      point.Yd(2,2) = 0.1;
+      point.validate(false);
+
+      CHECK(point.Yu(2,2) == 0.9);
+      CHECK(point.Yd(2,2) == 0.1);
+   }
 }
