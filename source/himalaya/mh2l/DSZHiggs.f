@@ -45,6 +45,8 @@ c
       double precision, parameter :: eps_st = 1d-5
       double precision, parameter :: eps_t1 = 1d-5
       double precision, parameter :: eps_sb = 1d-8
+c     the routines are numerically unstable for |cos theta_b| < 1d-7
+      double precision, parameter :: eps_cb = 1d-5
       double precision, parameter :: eps_b1 = 1d-5
       double precision, parameter :: eps_b1t1 = 1d-6
       double precision, parameter :: eps_b1t2 = 1d-7
@@ -55,15 +57,18 @@ c
       mt = dsqrt(t)
       mb = dsqrt(b)
 
-c     ADDED by ALEX: guards against NANs when sin theta is zero!
+c     ADDED by ALEX: guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
       if (dabs(st).lt.eps_st) then
-         if (st.ge.0.0d0) then
-            st = eps_st
-         else
-            st = -eps_st
-         endif
+         st = sign(eps_st, st)
+         ct = sign(sqrt(1.d0-st*st), ct)
+      else if (dabs(ct).lt.eps_st) then
+         ct = sign(eps_st, ct)
+         st = sign(sqrt(1.d0-ct*ct), st)
+      else
+         ct = sign(sqrt(1.d0-st*st), ct)
       endif
-      ct = sqrt(1.d0-st*st)
 c     end of addition by ALEX
 
 c     ADDED by ALEX: guards against NANs when T1 == T2
@@ -76,15 +81,18 @@ c     ADDED by ALEX: guards against NANs when T1 == T2
       endif
 c     end of addition by ALEX
 
-c     ADDED by ALEX: guards against NANs when sin theta is zero!
+c     ADDED by ALEX: guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
       if (dabs(sb).lt.eps_sb) then
-         if (sb.ge.0.0d0) then
-            sb = eps_sb
-         else
-            sb = -eps_sb
-         endif
+         sb = sign(eps_sb, sb)
+         cb = sign(sqrt(1.d0-sb*sb), cb)
+      else if (dabs(cb).lt.eps_cb) then
+         cb = sign(eps_cb, cb)
+         sb = sign(sqrt(1.d0-cb*cb), sb)
+      else
+         cb = sign(sqrt(1.d0-sb*sb), cb)
       endif
-      cb = sqrt(1.d0-sb*sb)
 c     end of addition by ALEX
 
 c     ADDED by ALEX: guards against NANs when B1 == B2
@@ -205,6 +213,8 @@ c     end of addition by ALEX
       double precision, parameter :: eps_st = 1d-5
       double precision, parameter :: eps_t1 = 1d-5
       double precision, parameter :: eps_sb = 1d-8
+c     the routines are numerically unstable for |cos theta_b| < 1d-7
+      double precision, parameter :: eps_cb = 1d-5
       double precision, parameter :: eps_b1 = 1d-5
       double precision, parameter :: eps_b1t1 = 1d-6
       double precision, parameter :: eps_b1t2 = 1d-7
@@ -215,15 +225,18 @@ c     end of addition by ALEX
       mt = dsqrt(t)
       mb = dsqrt(b)
       
-c     ADDED by ALEX: guards against NANs when sin theta is zero!
+c     ADDED by ALEX: guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
       if (dabs(st).lt.eps_st) then
-         if (st.ge.0.0d0) then
-            st = eps_st
-         else
-            st = -eps_st
-         endif
+         st = sign(eps_st, st)
+         ct = sign(sqrt(1.d0-st*st), ct)
+      else if (dabs(ct).lt.eps_st) then
+         ct = sign(eps_st, ct)
+         st = sign(sqrt(1.d0-ct*ct), st)
+      else
+         ct = sign(sqrt(1.d0-st*st), ct)
       endif
-      ct = sqrt(1.d0-st*st)
 c     end of addition by ALEX
 
 c     ADDED by ALEX: guards against NANs when T1 == T2
@@ -236,15 +249,18 @@ c     ADDED by ALEX: guards against NANs when T1 == T2
       endif
 c     end of addition by ALEX
 
-c     ADDED by ALEX: guards against NANs when sin theta is zero!
+c     ADDED by ALEX: guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
       if (dabs(sb).lt.eps_sb) then
-         if (sb.ge.0.0d0) then
-            sb = eps_sb
-         else
-            sb = -eps_sb
-         endif
+         sb = sign(eps_sb, sb)
+         cb = sign(sqrt(1.d0-sb*sb), cb)
+      else if (dabs(cb).lt.eps_cb) then
+         cb = sign(eps_cb, cb)
+         sb = sign(sqrt(1.d0-cb*cb), sb)
+      else
+         cb = sign(sqrt(1.d0-sb*sb), cb)
       endif
-      cb = sqrt(1.d0-sb*sb)
 c     end of addition by ALEX
 
 c     ADDED by ALEX: guards against NANs when B1 == B2
@@ -350,6 +366,8 @@ c     end of addition by ALEX
       double precision, parameter :: eps_st = 1d-10
       double precision, parameter :: eps_t1 = 1d-8
       double precision, parameter :: eps_sb = 1d-10
+c     the routines are numerically unstable for |cos theta_b| < 1d-7
+      double precision, parameter :: eps_cb = 1d-5
       double precision, parameter :: eps_b1 = 1d-8
       double precision, parameter :: eps_b1t1 = 1d-6
       double precision, parameter :: eps_b1t2 = 1d-7
@@ -360,15 +378,18 @@ c     end of addition by ALEX
       mt = dsqrt(t)
       mb = dsqrt(b)
 
-c     ADDED by ALEX: guards against NANs when sin theta is zero!
+c     ADDED by ALEX: guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
       if (dabs(st).lt.eps_st) then
-         if (st.ge.0.0d0) then
-            st = eps_st
-         else
-            st = -eps_st
-         endif
+         st = sign(eps_st, st)
+         ct = sign(sqrt(1.d0-st*st), ct)
+      else if (dabs(ct).lt.eps_st) then
+         ct = sign(eps_st, ct)
+         st = sign(sqrt(1.d0-ct*ct), st)
+      else
+         ct = sign(sqrt(1.d0-st*st), ct)
       endif
-      ct = sqrt(1.d0-st*st)
 c     end of addition by ALEX
 
 c     ADDED by ALEX: guards against NANs when T1 == T2
@@ -381,15 +402,18 @@ c     ADDED by ALEX: guards against NANs when T1 == T2
       endif
 c     end of addition by ALEX
 
-c     ADDED by ALEX: guards against NANs when sin theta is zero!
+c     ADDED by ALEX: guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
       if (dabs(sb).lt.eps_sb) then
-         if (sb.ge.0.0d0) then
-            sb = eps_sb
-         else
-            sb = -eps_sb
-         endif
+         sb = sign(eps_sb, sb)
+         cb = sign(sqrt(1.d0-sb*sb), cb)
+      else if (dabs(cb).lt.eps_cb) then
+         cb = sign(eps_cb, cb)
+         sb = sign(sqrt(1.d0-cb*cb), sb)
+      else
+         cb = sign(sqrt(1.d0-sb*sb), cb)
       endif
-      cb = sqrt(1.d0-sb*sb)
 c     end of addition by ALEX
 
 c     ADDED by ALEX: guards against NANs when B1 == B2
@@ -5311,9 +5335,39 @@ c
       double precision F1t,F2t,F3t,F4t,F1b,F2b,F3b,F4b,F5,F6,Ft,Fb,Gt,Gb
      $     ,FAp
       double precision, parameter :: pi = 3.1415926535897932d0
+      double precision, parameter :: eps_st = 1d-8
+      double precision, parameter :: eps_sb = 1d-8
       
       mt = dsqrt(t)
       mb = dsqrt(b)
+
+c     guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
+      if (dabs(st).lt.eps_st) then
+         st = sign(eps_st, st)
+         ct = sign(sqrt(1.d0-st*st), ct)
+      else if (dabs(ct).lt.eps_st) then
+         ct = sign(eps_st, ct)
+         st = sign(sqrt(1.d0-ct*ct), st)
+      else
+         ct = sign(sqrt(1.d0-st*st), ct)
+      endif
+c     end of guards
+
+c     guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
+      if (dabs(sb).lt.eps_sb) then
+         sb = sign(eps_sb, sb)
+         cb = sign(sqrt(1.d0-sb*sb), cb)
+      else if (dabs(cb).lt.eps_sb) then
+         cb = sign(eps_sb, cb)
+         sb = sign(sqrt(1.d0-cb*cb), sb)
+      else
+         cb = sign(sqrt(1.d0-sb*sb), cb)
+      endif
+c     end of guards
       
       s2t = 2d0*ct*st
       s2b = 2d0*cb*sb
@@ -5377,9 +5431,39 @@ c
       double precision F1t,F2t,F3t,F4t,F1b,F2b,F3b,F4b,F5,F6,Ft,Fb,Gt,Gb
      $     ,FAp
       double precision, parameter :: pi = 3.1415926535897932d0
+      double precision, parameter :: eps_st = 1d-8
+      double precision, parameter :: eps_sb = 1d-8
       
       mt = dsqrt(t)
       mb = dsqrt(b)
+
+c     guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
+      if (dabs(st).lt.eps_st) then
+         st = sign(eps_st, st)
+         ct = sign(sqrt(1.d0-st*st), ct)
+      else if (dabs(ct).lt.eps_st) then
+         ct = sign(eps_st, ct)
+         st = sign(sqrt(1.d0-ct*ct), st)
+      else
+         ct = sign(sqrt(1.d0-st*st), ct)
+      endif
+c     end of guards
+
+c     guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
+      if (dabs(sb).lt.eps_sb) then
+         sb = sign(eps_sb, sb)
+         cb = sign(sqrt(1.d0-sb*sb), cb)
+      else if (dabs(cb).lt.eps_sb) then
+         cb = sign(eps_sb, cb)
+         sb = sign(sqrt(1.d0-cb*cb), sb)
+      else
+         cb = sign(sqrt(1.d0-sb*sb), cb)
+      endif
+c     end of guards
       
       s2t = 2d0*ct*st
       s2b = 2d0*cb*sb
@@ -6769,15 +6853,18 @@ c             running (DRbar) parameters, evaluated at the scale Q.
       
       mt = dsqrt(t)
 
-c     ADDED by BEN: guards against NANs when sin theta is zero!
+c     ADDED by BEN: guards against NANs when sin(2 theta) is zero,
+c     i.e. when sin theta or cos theta is zero.  The signs of
+c     sin theta and cos theta are kept.
       if (dabs(st).lt.1.0d-10) then
-         if (st.ge.0.0d0) then
-            st=1.0d-10
-         else 
-            st=-1.0d-10
-         endif
+         st = sign(1.0d-10, st)
+         ct = sign(sqrt(1.d0-st*st), ct)
+      else if (dabs(ct).lt.1.0d-10) then
+         ct = sign(1.0d-10, ct)
+         st = sign(sqrt(1.d0-ct*ct), st)
+      else
+         ct = sign(sqrt(1.d0-st*st), ct)
       endif
-      ct = sqrt(1.d0-st*st)
 c     end of addition by BEN 13/6/12
       
       s2t = 2d0*ct*st

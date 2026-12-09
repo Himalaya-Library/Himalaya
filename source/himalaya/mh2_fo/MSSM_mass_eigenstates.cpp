@@ -15,6 +15,7 @@
 #include "himalaya/misc/Logger.hpp"
 #include "himalaya/misc/Numerics.hpp"
 #include "himalaya/misc/Powers.hpp"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <tuple>
@@ -33,6 +34,15 @@ namespace {
 
 template <typename T>
 T constexpr sqr(T x) noexcept { return x*x; }
+
+/**
+ * Fermion masses below this fraction of the renormalization scale are
+ * treated as zero in the 2-loop corrections: Corrections proportional
+ * to such masses are negligible, and the 2-loop routines are
+ * numerically unstable (or return NaN) for very small or vanishing
+ * fermion masses.
+ */
+constexpr double small_mass_rel = 1e-6;
 
 /**
  * Transform parameter point to be gaugeless, g1 = g2 = 0.
@@ -94,24 +104,24 @@ MSSM_mass_eigenstates::MSSM_mass_eigenstates(const Parameters& pars_, bool only_
 {
    orders.fill(1);
 
-   const double eps = 1e-10;
+   // Disable 2-loop corrections which are proportional to a negligible
+   // fermion mass.  Note: The O((at + ab)^2) corrections are not
+   // disabled here, because they contain the O(at^2) (O(ab^2))
+   // contribution, which does not vanish for mb -> 0 (mt -> 0).  See
+   // delta_mh2_2loop() for the treatment of small masses in this case.
+   const double m_min = small_mass_rel*std::abs(pars_.scale);
 
-   // TODO(voigt) check if they are still consistent
-   if (std::abs(pars_.Mt) < eps) {
+   if (std::abs(pars_.Mt) < m_min) {
       orders.at(CouplingOrders::G32YT4) = 0;
-      orders.at(CouplingOrders::YT6) = 0;
-      orders.at(CouplingOrders::YB6) = 0;
    }
 
-   if (std::abs(pars_.Mb) < eps) {
+   if (std::abs(pars_.Mb) < m_min) {
       orders.at(CouplingOrders::G32YB4) = 0;
-      orders.at(CouplingOrders::YT6) = 0;
-      orders.at(CouplingOrders::YB6) = 0;
       orders.at(CouplingOrders::YTAU2YB4) = 0;
       orders.at(CouplingOrders::YTAU4YB2) = 0;
    }
 
-   if (std::abs(pars_.Mtau) < eps) {
+   if (std::abs(pars_.Mtau) < m_min) {
       orders.at(CouplingOrders::YTAU6) = 0;
       orders.at(CouplingOrders::YTAU2YB4) = 0;
       orders.at(CouplingOrders::YTAU4YB2) = 0;
@@ -201,8 +211,8 @@ RM22 MSSM_mass_eigenstates::delta_mh2_1loop(double p2) const
    const auto g1     = pars.g1;
    const auto g2     = pars.g2;
    const auto yt     = pars.Yu(2,2);
-   const auto yb     = pars.Yd(2,2);
-   const auto ytau   = pars.Ye(2,2);
+   const auto yb     = orders.at(CouplingOrders::ONLY_AT_AS) == 1 ? 0. : pars.Yd(2,2);
+   const auto ytau   = orders.at(CouplingOrders::ONLY_AT_AS) == 1 ? 0. : pars.Ye(2,2);
    const auto vu     = pars.vu;
    const auto vd     = pars.vd;
    const auto mu     = pars.mu;
@@ -556,9 +566,14 @@ RM22 MSSM_mass_eigenstates::delta_mh2_2loop() const
    }
 
    if (orders.at(CouplingOrders::YT6)) {
+      // The O((at + ab)^2) routine is undefined for mt = 0 or mb = 0.
+      // Regulate small masses, because the O(at^2) (O(ab^2))
+      // contribution does not vanish for mb -> 0 (mt -> 0), while the
+      // mixed contributions vanish in this limit.
+      const auto m2_min = pow2(small_mass_rel*pars.scale);
       dmh += delta_mh2_2loop_at_at(
-         mt2, mb2, mA2, mst12, mst22, msb12, msb22,
-         sxt, cxt, sxb, cxb, scale2, mu, tanb, vev2,
+         std::max(mt2, m2_min), std::max(mb2, m2_min),
+         mA2, mst12, mst22, msb12, msb22, sxt, cxt, sxb, cxb, scale2, mu, tanb, vev2,
          include_heavy_higgs, orders.at(CouplingOrders::ONLY_AT_AS));
    }
 
