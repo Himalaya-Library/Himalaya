@@ -9,7 +9,7 @@
 #include <complex>
 
 /// complex dilogarithm from FORTRAN module
-extern "C" int li2c_(double*, double*, double*, double*);
+extern "C" void li2c_(double*, double*, double*, double*);
 
 namespace himalaya {
 

@@ -31,10 +31,10 @@ extern "C" {
  * OS = renormalization scheme for 1-loop (0 = DRbar, 1 = On-Shell),
  * Sij = 2-loop corrections to the CP-even Higgs mass matrix elements.
  */
-int dszhiggs_(double * t, double * g, double * T1, double * T2,
-              double * st, double * ct, double * q, double * mu,
-              double * tanb, double *vv, double * gs, int * OS,
-              double * S11, double * S22, double * S12);
+void dszhiggs_(double * t, double * g, double * T1, double * T2,
+               double * st, double * ct, double * q, double * mu,
+               double * tanb, double *vv, double * gs, int * OS,
+               double * S11, double * S22, double * S12);
 
 /**
  * Two-loop O(a_t^2 + at ab + ab^2) corrections to the CP-even Higgs masses
@@ -57,11 +57,11 @@ int dszhiggs_(double * t, double * g, double * T1, double * T2,
  *         parameters in the bottom/sbottom sector should be computed
  *         in terms of the "resummed" bottom Yukawa coupling.
  */
-int ddshiggs_(double * t, double * b, double * A0, double * T1,
-              double * T2, double * B1, double * B2, double * st,
-              double * ct, double * sb, double * cb, double * q,
-              double * mu, double * tanb, double * vv,
-              double * S11, double * S12, double * S22, int * atat);
+void ddshiggs_(double * t, double * b, double * A0, double * T1,
+               double * T2, double * B1, double * B2, double * st,
+               double * ct, double * sb, double * cb, double * q,
+               double * mu, double * tanb, double * vv,
+               double * S11, double * S12, double * S22, int * atat);
 
 /**
  * Two-loop O(a_tau^2) corrections to the CP-even Higgs mass matrix.
@@ -78,10 +78,10 @@ int ddshiggs_(double * t, double * b, double * A0, double * T1,
  * OS = renormalization scheme for 1-loop (0 = DRbar, 1 = On-Shell),
  * Sij = 2-loop corrections to the CP-even Higgs mass matrix elements.
  */
-int tausqhiggs_(double * t, double * A0, double * BL, double * T1,
-                double * T2, double * st, double * ct, double * q,
-                double * mu, double * tanb, double * vv, int * OS,
-                double * S11, double * S22, double * S12);
+void tausqhiggs_(double * t, double * A0, double * BL, double * T1,
+                 double * T2, double * st, double * ct, double * q,
+                 double * mu, double * tanb, double * vv, int * OS,
+                 double * S11, double * S22, double * S12);
 
 /**
  * Two-loop O(a_tau * a_bottom) corrections to the CP-even Higgs mass
@@ -98,11 +98,11 @@ int tausqhiggs_(double * t, double * A0, double * BL, double * T1,
  * vv = v^2, Sij = 2-loop corrections to the CP-even Higgs mass matrix
  * elements.
  */
-int taubot_(double * t, double * b,
-            double * T1, double * T2, double * B1, double * B2,
-            double * st, double * ct, double * sb, double * cb,
-            double * q, double * mu, double * tanb, double * vv,
-            double * S11, double * S22, double * S12);
+void taubot_(double * t, double * b,
+             double * T1, double * T2, double * B1, double * B2,
+             double * st, double * ct, double * sb, double * cb,
+             double * q, double * mu, double * tanb, double * vv,
+             double * S11, double * S22, double * S12);
 
 /**
  * Two-loop O(a_t a_s) corrections to the CP-odd Higgs mass in the
@@ -119,10 +119,10 @@ int taubot_(double * t, double * b,
  * gs = strong coupling,
  * dma = 2-loop corrections to the CP-odd Higgs mass.
  */
-int dszodd_(double * t, double * g, double * T1,
-            double * T2, double * st, double * ct,
-            double * q, double * mu, double * tanb,
-            double * vv, double * gs, double * dma);
+void dszodd_(double * t, double * g, double * T1,
+             double * T2, double * st, double * ct,
+             double * q, double * mu, double * tanb,
+             double * vv, double * gs, double * dma);
 
 /**
  * Two-loop O(a_t^2 + at ab + ab^2) corrections to the CP-odd Higgs mass
@@ -145,10 +145,10 @@ int dszodd_(double * t, double * g, double * T1,
  *         parameters in the bottom/sbottom sector should be computed
  *         in term of the "resummed" bottom Yukawa coupling.
 */
-int ddsodd_(double * t, double * b, double * A0, double * T1,
-            double * T2, double * B1, double * B2, double * st,
-            double * ct, double * sb, double * cb, double * q,
-            double * mu, double * tanb, double * vv, double * dma, int * atat);
+void ddsodd_(double * t, double * b, double * A0, double * T1,
+             double * T2, double * B1, double * B2, double * st,
+             double * ct, double * sb, double * cb, double * q,
+             double * mu, double * tanb, double * vv, double * dma, int * atat);
 
 /**
  * Two-loop O(a_tau^2) corrections to the CP-odd Higgs mass in the
@@ -164,10 +164,10 @@ int ddsodd_(double * t, double * b, double * A0, double * T1,
  * mu = Higgs mixing parameter, tb = tan(beta), vv = v^2,
  * dma = 2-loop corrections to the CP-odd Higgs mass.
  */
-int tausqodd_(double * t, double * A0, double * BL, double * T1,
-              double * T2, double * st, double * ct, double * q,
-              double * mu, double * tanb, double * vv,
-              double * dma);
+void tausqodd_(double * t, double * A0, double * BL, double * T1,
+               double * T2, double * st, double * ct, double * q,
+               double * mu, double * tanb, double * vv,
+               double * dma);
 
 /**
  * Two-loop O(a_tau * a_bottom) corrections to the CP-odd Higgs mass
@@ -183,11 +183,11 @@ int tausqodd_(double * t, double * A0, double * BL, double * T1,
  * q = Q^2 (ren. scale), mu = Higgs mixing parameter, tb = tan(beta),
  * vv = v^2, dma = 2-loop corrections to the CP-odd Higgs mass.
  */
-int taubotodd_(double * t, double * b,
-            double * T1, double * T2, double * B1, double * B2,
-            double * st, double * ct, double * sb, double * cb,
-            double * q, double * mu, double * tanb, double * vv,
-            double * dma);
+void taubotodd_(double * t, double * b,
+             double * T1, double * T2, double * B1, double * B2,
+             double * st, double * ct, double * sb, double * cb,
+             double * q, double * mu, double * tanb, double * vv,
+             double * dma);
 
 #ifdef __cplusplus
 }
