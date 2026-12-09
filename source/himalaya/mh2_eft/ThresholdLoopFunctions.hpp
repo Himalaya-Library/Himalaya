@@ -58,11 +58,6 @@ double f6(double, double) TCFATTR;
 double f7(double, double) TCFATTR;
 double f8(double, double) TCFATTR;
 
-// 2-loop threshold function fth[y] from MhEFT-1.1
-double fth1(double) TCFATTR;
-double fth2(double) TCFATTR;
-double fth3(double) TCFATTR;
-
 /// \f$Delta_{xyz}(x,y,z)\f$ (arguments are interpreted as squared masses)
 double delta_xyz(double, double, double) TCFATTR;
 
