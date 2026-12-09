@@ -1057,7 +1057,11 @@ Eigen::Matrix2d HierarchyCalculator::shiftH3mToDRbarPrime(
         Mst2shift)*pow2(Mst1)*pow2(Mst2shift) + pow4(Mst1) - pow4(Mst2shift)))/(pow2(Mst1)*
         pow2(Mst2shift)*pow3(pow2(Mst1) - pow2(Mst2shift)));
 
-      isDegenerate = std::abs(exactShifted - lim) >= std::abs(exact - lim)
+      // For nearly degenerate masses the exact result suffers from
+      // large numerical cancellations.  Use the limit if the exact
+      // result is further away from the limit than the (numerically
+      // stable) result with the larger mass splitting.
+      isDegenerate = std::abs(exact - lim) >= std::abs(exactShifted - lim)
          || !std::isfinite(exact) || !std::isfinite(exactShifted);
    }
 
@@ -1160,7 +1164,8 @@ double HierarchyCalculator::shiftH3mToDRbarPrimeMh2(
    // check for degenerate squark masses
    if (std::abs(Mst1 - Mst2) < eps) {
       const double Mst2shift = Mst1 + 0.5*std::sqrt(std::abs(Dmst12));
-      const double lmMst2shift = std::log(scale2 / pow2(Mst2shift));
+      // same convention as lmMst2 above
+      const double lmMst2shift = omitLogs * std::log(scale2 / Mst12) - std::log(pow2(Mst2shift) / Mst12);
       // limit
       const double lim = (32*(-3*(1 + lmMgl)*pow2(Mgl) + 5*(1 + lmMsq)*Msq2 + (1 + lmMst1)*
         pow2(Mst1))*(-6*Xt2*pow2(Mst1) + truncateXt*pow2(Xt2) + 6*pow4(Mst1)))/
@@ -1180,7 +1185,11 @@ double HierarchyCalculator::shiftH3mToDRbarPrimeMh2(
         pow2(Xt2)*(pow4(Mst1) - pow4(Mst2shift))))/(pow2(Mst1)*pow2(Mst2shift)*pow3(pow2(
         Mst1) - pow2(Mst2shift)));
 
-      isDegenerate = std::abs(exactShifted - lim) >= std::abs(exact - lim)
+      // For nearly degenerate masses the exact result suffers from
+      // large numerical cancellations.  Use the limit if the exact
+      // result is further away from the limit than the (numerically
+      // stable) result with the larger mass splitting.
+      isDegenerate = std::abs(exact - lim) >= std::abs(exactShifted - lim)
          || !std::isfinite(exact) || !std::isfinite(exactShifted);
    }
 
