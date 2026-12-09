@@ -26,6 +26,7 @@
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <string>
@@ -44,16 +45,25 @@ static bool isInfoPrinted; ///< if true, no info will be printed
 namespace {
 
 /**
- * Returns sqrt of smallest eigenvalue of given 2x2 matrix.
- * @param matrix the matrix whose eigenvalues should be computed
- * @return sqrt of smallest eigenvalue
+ * Returns sqrt of smallest eigenvalue of given real symmetric 2x2 matrix.
+ * @param matrix the symmetric matrix whose eigenvalues should be computed
+ * @return sqrt of smallest eigenvalue, or NaN if the smallest
+ * eigenvalue is negative (tachyon) or cannot be computed
  */
 double calcSmallestEigenvalue(const Eigen::Matrix2d& matrix)
 {
-   Eigen::EigenSolver<Eigen::Matrix2d> solver(matrix, false);
-   const auto eigenvalues = solver.eigenvalues().real().cwiseSqrt();
+   const Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> solver(
+      matrix, Eigen::EigenvaluesOnly);
 
-   return eigenvalues(0) < eigenvalues(1) ? eigenvalues(0) : eigenvalues(1);
+   if (solver.info() != Eigen::Success) {
+      return std::numeric_limits<double>::quiet_NaN();
+   }
+
+   // eigenvalues are sorted in increasing order
+   const double smallest = solver.eigenvalues()(0);
+
+   return smallest >= 0. ? std::sqrt(smallest)
+                         : std::numeric_limits<double>::quiet_NaN();
 }
 
 /// set flags to omit all corrections, except O(at*as^n)
