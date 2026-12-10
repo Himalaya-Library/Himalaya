@@ -106,20 +106,24 @@ double deltaxyz(double x, double y, double z) noexcept
 }
 
 /**
- * \f$\Phi(x,y,z)\f$ function.  The arguments x, y and z are
- * interpreted as squared masses. Taken from FlexibleSUSY.
+ * Dimensionless \f$\Phi(x/z,y/z)\f$ function, as expected by the
+ * threshold corrections below (same convention as in FlexibleSUSY).
+ * The arguments x, y and z are interpreted as squared masses.
  *
  * Davydychev and Tausk, Nucl. Phys. B397 (1993) 23
+ *
+ * @note This is not threshold_loop_functions::phi_xyz(), which has
+ * mass dimension 2.
  *
  * @param x squared mass
  * @param y squared mass
  * @param z squared mass
  *
- * @return \f$\Phi(x,y,z)\f$
+ * @return \f$\Phi(x/z,y/z)\f$
  */
 double phixyz(double x, double y, double z) noexcept
 {
-   return threshold_loop_functions::phi_xyz(x, y, z);
+   return threshold_loop_functions::phi_uv(x/z, y/z);
 }
 
 } // anonymous namespace
@@ -1390,15 +1394,18 @@ double ThresholdCalculator::getDeltaLambdaYt6(int omitLogs) const
    const double Xt4 = pow2(Xt2);
    const double Xt6 = pow3(Xt2);
    const double mA2 = pow2(mA);
-   const double lmQ3MR = omitLogs*std::log(mQ32 / MR2);
 
    if (is_equal_rel(mQ32, mU32, 0.1) &&
        (is_equal_rel(mQ32, mA2, 0.1) || is_equal_rel(mU32, mA2, 0.1))) {
       return getDeltaLambdaYt6_SUSYHD(omitLogs);
    }
 
+   // shift masses to avoid degenerate limits; all logs must be
+   // calculated from the shifted masses, otherwise the
+   // cancellations between the terms below are spoiled
    mQ32 = p.mq2(2,2) * (1.02);
    mU32 = p.mu2(2,2) * (0.98);
+   const double lmQ3MR = omitLogs*std::log(mQ32 / MR2);
    const double mQ3 = std::sqrt(mQ32);
    const double mU3 = std::sqrt(mU32);
    const double Mu = p.mu * std::sqrt(1.03);

@@ -99,7 +99,6 @@ Mh2EFTCalculator::Mh2EFTCalculator(const himalaya::Parameters& p_, bool verbose)
         setCorrectionFlag(CouplingOrders::YT2YB4  , 0);
         setCorrectionFlag(CouplingOrders::YB2YT4  , 0);
         setCorrectionFlag(CouplingOrders::YTAU4YB2, 0);
-        setCorrectionFlag(CouplingOrders::YT6     , 0);
     }
 
     if (std::abs(p.Mtau) < eps) {

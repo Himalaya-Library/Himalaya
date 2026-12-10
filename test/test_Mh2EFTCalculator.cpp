@@ -1,0 +1,77 @@
+#include "doctest.h"
+#include "himalaya/mh2_eft/Mh2EFTCalculator.hpp"
+#include <cmath>
+
+#define CHECK_CLOSE(a,b,eps) CHECK((a) == doctest::Approx(b).epsilon(eps))
+
+using namespace himalaya;
+using namespace himalaya::mh2_eft;
+
+namespace {
+
+/// parameter point with non-degenerate sfermions and given Yukawas
+Parameters make_point(double MS, double tb, double yt, double yb, double ytau)
+{
+   const double beta = std::atan(tb);
+   const double v = 245.;
+   const double m2 = MS*MS;
+
+   Parameters p;
+   p.scale = MS;
+   p.mu    = MS;
+   p.g1    = 0.448494;
+   p.g2    = 0.607902;
+   p.g3    = 1.05733;
+   p.vu    = v*std::sin(beta);
+   p.vd    = v*std::cos(beta);
+   p.mq2   = m2*RM33::Identity();
+   p.md2   = 1.5*m2*RM33::Identity();
+   p.mu2   = 1.2*m2*RM33::Identity();
+   p.ml2   = m2*RM33::Identity();
+   p.me2   = 1.5*m2*RM33::Identity();
+   p.Au.setZero();
+   p.Ad.setZero();
+   p.Ae.setZero();
+   p.Au(2,2) = 1.5*MS + p.mu/tb;
+   p.Ad(2,2) = -MS;
+   p.Ae(2,2) = -MS;
+   p.Yu.setZero();
+   p.Yd.setZero();
+   p.Ye.setZero();
+   p.Yu(2,2) = yt;
+   p.Yd(2,2) = yb;
+   p.Ye(2,2) = ytau;
+   p.M1    = MS;
+   p.M2    = MS;
+   p.MG    = MS;
+   p.MA    = MS;
+   p.validate(false);
+
+   return p;
+}
+
+} // anonymous namespace
+
+/// The default 2-loop EFT correction is O(at*as + at^2), which does
+/// not depend on yb.  In particular, O(at^2) must not be dropped for
+/// yb = 0.
+TEST_CASE("test_2loop_yb_0")
+{
+   const double tb = 20;
+
+   const auto p0 = make_point(5000, tb, 0.8, 0.0 , 0.1);
+   const auto p1 = make_point(5000, tb, 0.8, 1e-3, 0.1);
+
+   const double dmh2_0 = Mh2EFTCalculator(p0, false).getDeltaMh2EFT2Loop(1, 1);
+   const double dmh2_1 = Mh2EFTCalculator(p1, false).getDeltaMh2EFT2Loop(1, 1);
+
+   CHECK(std::isfinite(dmh2_0));
+   CHECK_CLOSE(dmh2_0, dmh2_1, 1e-10);
+
+   // O(at^2) contribution is non-zero
+   Mh2EFTCalculator mhc(p0, false);
+   const double dmh2_all = mhc.getDeltaMh2EFT2Loop(1, 1);
+   mhc.setCorrectionFlag(CouplingOrders::YT6, 0);
+   const double dmh2_no_yt6 = mhc.getDeltaMh2EFT2Loop(1, 1);
+   CHECK(std::abs(dmh2_all - dmh2_no_yt6) > 1e-3*std::abs(dmh2_all));
+}

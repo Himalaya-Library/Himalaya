@@ -1152,52 +1152,68 @@ namespace {
                 + cl2acos(0.5*(-1 + u + v)/(sqrtu*sqrtv)))/lambda;
    }
 
-   /**
-    * Phi(u,v) with u = x/z, v = y/z.
-    *
-    * The following identities hold:
-    * Phi(u,v) = Phi(v,u) = Phi(1/u,v/u)/u = Phi(1/v,u/v)/v
-    */
-   double phi_uv(double u, double v) noexcept
-   {
-      const auto lambda = lambda_2(u,v);
-
-      if (is_zero(lambda, eps)) {
-         // phi_uv is always multiplied by lambda.  So, in order to
-         // avoid nans if lambda == 0, we simply return 0
-         return 0.0;
-      }
-
-      if (lambda > 0.) {
-         if (u <= 1 && v <= 1) {
-            return phi_pos(u,v);
-         }
-         const auto vou = v/u;
-         if (u >= 1 && vou <= 1) {
-            const auto oou = 1/u;
-            return phi_pos(oou,vou)*oou;
-         }
-         // v >= 1 && u/v <= 1
-         const auto oov = 1/v;
-         return phi_pos(oov,1/vou)*oov;
-      }
-
-      return phi_neg(u,v);
-   }
-
 } // anonymous namespace
 
 /**
- * \f$\Phi(x,y,z)\f$ function.  The arguments x, y and z are
- * interpreted as squared masses.
+ * Dimensionless \f$\Phi(u,v)\f$ function with \f$u = x/z\f$, \f$v = y/z\f$,
+ * where x, y and z are squared masses.
  *
  * Davydychev and Tausk, Nucl. Phys. B397 (1993) 23
+ *
+ * The following identities hold:
+ * Phi(u,v) = Phi(v,u) = Phi(1/u,v/u)/u = Phi(1/v,u/v)/v
+ *
+ * @note phi_uv returns 0 for lambda^2(u,v) = 0.
+ *
+ * @param u ratio of squared masses x/z
+ * @param v ratio of squared masses y/z
+ *
+ * @return \f$\Phi(u,v)\f$
+ */
+double phi_uv(double u, double v) noexcept
+{
+   const auto lambda = lambda_2(u,v);
+
+   if (is_zero(lambda, eps)) {
+      // Phi(u,v) is finite at lambda == 0, but the expressions
+      // below are of the form 0/0.  We return 0, which is correct
+      // for lambda^2(u,v)*Phi(u,v), see phi_xyz().
+      return 0.0;
+   }
+
+   if (lambda > 0.) {
+      if (u <= 1 && v <= 1) {
+         return phi_pos(u,v);
+      }
+      const auto vou = v/u;
+      if (u >= 1 && vou <= 1) {
+         const auto oou = 1/u;
+         return phi_pos(oou,vou)*oou;
+      }
+      // v >= 1 && u/v <= 1
+      const auto oov = 1/v;
+      return phi_pos(oov,1/vou)*oov;
+   }
+
+   return phi_neg(u,v);
+}
+
+/**
+ * Symmetric \f$\phi(x,y,z) = \Delta(x,y,z)\Phi(u,v)/(2z)\f$ with
+ * \f$u = x/z\f$ and \f$v = y/z\f$.  The
+ * arguments x, y and z are interpreted as squared masses.  The
+ * result has mass dimension 2.
+ *
+ * Davydychev and Tausk, Nucl. Phys. B397 (1993) 23
+ *
+ * @note This is not the dimensionless \f$\Phi(u,v)\f$ function, see
+ * phi_uv().
  *
  * @param x squared mass
  * @param y squared mass
  * @param z squared mass
  *
- * @return \f$\Phi(x,y,z)\f$
+ * @return \f$\phi(x,y,z)\f$
  */
 double phi_xyz(double x, double y, double z) noexcept
 {

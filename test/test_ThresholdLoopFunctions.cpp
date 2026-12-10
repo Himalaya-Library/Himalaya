@@ -291,3 +291,47 @@ TEST_CASE("test_phi_xyz_close_to_threshold")
       CHECK(std::abs(val - d.expected) <= 1e-10*std::abs(d.expected));
    }
 }
+
+/// dimensionless Phi(u,v): reference values, symmetries and relation
+/// to phi_xyz
+TEST_CASE("test_phi_uv")
+{
+   using namespace himalaya::mh2_eft::threshold_loop_functions;
+
+   // Phi(1,1) = 4 Cl2(Pi/3)/Sqrt[3]
+   CHECK_CLOSE(phi_uv(1.0, 1.0), 2.3439072386894589, 1e-14);
+
+   // obtained from the phi_xyz values in test_phi_xyz_close_to_threshold
+   const struct { double u, v, expected; } data[] = {
+      {3.2742755520029638e-5 , 0.98053487779722983, 12.438543292934088},
+      {0.00021568656841764483, 0.95469869534520993, 10.662370570012016},
+      {4.9956183982625254e-5 , 0.97843339089184747, 12.023713179293376},
+   };
+
+   for (const auto& d: data) {
+      INFO("u = " << d.u << ", v = " << d.v);
+      CHECK_CLOSE(phi_uv(d.u, d.v), d.expected, 1e-9);
+   }
+
+   // Phi(u,v) = Phi(v,u) = Phi(1/u,v/u)/u = Phi(1/v,u/v)/v and
+   // phi_xyz(x,y,z) = Delta(x,y,z) Phi(x/z,y/z)/(2z)
+   const struct { double x, y, z; } xyz[] = {
+      {1.0, 2.0, 3.0},   // lambda^2 < 0
+      {0.1, 0.2, 3.0},   // lambda^2 > 0
+      {1.0, 1.0, 1.5},   // lambda^2 < 0, x = y
+      {0.5, 7.0, 2.0},   // lambda^2 > 0
+      {4.0, 4.0, 1.0},   // lambda^2 < 0, z smallest
+   };
+
+   for (const auto& d: xyz) {
+      INFO("x = " << d.x << ", y = " << d.y << ", z = " << d.z);
+      const double u = d.x/d.z, v = d.y/d.z;
+      const double phi = phi_uv(u, v);
+      CHECK(std::isfinite(phi));
+      CHECK_CLOSE(phi_uv(v, u), phi, 1e-12);
+      CHECK_CLOSE(phi_uv(1/u, v/u)/u, phi, 1e-12);
+      CHECK_CLOSE(phi_uv(1/v, u/v)/v, phi, 1e-12);
+      CHECK_CLOSE(phi_xyz(d.x, d.y, d.z),
+                  delta_xyz(d.x, d.y, d.z)*phi/(2*d.z), 1e-12);
+   }
+}

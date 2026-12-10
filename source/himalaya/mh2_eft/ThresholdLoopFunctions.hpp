@@ -61,7 +61,11 @@ double f8(double, double) TCFATTR;
 /// \f$Delta_{xyz}(x,y,z)\f$ (arguments are interpreted as squared masses)
 double delta_xyz(double, double, double) TCFATTR;
 
-/// \f$phi_{xyz}(x,y,z)\f$ (arguments are interpreted as squared masses)
+/// dimensionless \f$\Phi(u,v)\f$ with u = x/z, v = y/z (Davydychev and Tausk)
+double phi_uv(double, double) TCFATTR;
+
+/// symmetric \f$\phi_{xyz}(x,y,z) = \Delta(x,y,z)\Phi(u,v)/(2z)\f$ with
+/// u = x/z, v = y/z (arguments are interpreted as squared masses)
 double phi_xyz(double, double, double) TCFATTR;
 
 } // namespace threshold_loop_functions
