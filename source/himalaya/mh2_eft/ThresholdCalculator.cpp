@@ -1127,51 +1127,38 @@ double ThresholdCalculator::getDeltaVevYt2(Limits limit) const
 
 double ThresholdCalculator::getDeltaVevYb2() const
 {
+   return eval_regularized(
+      [&] (const std::array<double,2>& m2) {
+         return getDeltaVevYb2General(m2[0], m2[1]);
+      },
+      std::array<double,2>{p.mq2(2,2), p.md2(2,2)},
+      std::array<Triple,0>{});
+}
+
+double ThresholdCalculator::getDeltaVevYb2General(double mQ32, double mD32) const
+{
    const double Xb2 = pow2(calcXb());
-   const double mQ32 = p.mq2(2,2);
-   const double mD32 = p.md2(2,2);
-   const double eps = mQ32*0.01;
 
-   const double exact = (3*Xb2*(2*mD32*mQ32*std::log(mQ32/mD32) + pow2(mD32)
+   return (3*Xb2*(2*mD32*mQ32*std::log(mQ32/mD32) + pow2(mD32)
       - pow2(mQ32)))/(4.*pow3(mD32 - mQ32));
-
-   if (std::abs(mQ32 - mD32) < eps) {
-     return Xb2/(4.*mQ32);
-      /*const double mQ3 = std::sqrt(mQ32);
-      const double mD3 = std::sqrt(mD32);
-      const double lim = Xb2/(4.*mQ32);
-      const double mD32Shifted2 = pow2(mQ3 + std::abs(mD3 - mQ3)/2.);
-      const double shifted = (3*Xb2*(2*mD32Shifted2*mQ32*std::log(mQ32/mD32Shifted2)
-        + pow2(mD32Shifted2) - pow2(mQ32)))/(4.*pow3(mD32Shifted2 - mQ32));
-      std::cout << exact << " " << shifted << " " << lim << " party\n";
-      if (!isGeneralStable(exact, shifted, lim)) return lim;*/
-   }
-
-   return exact;
 }
 
 double ThresholdCalculator::getDeltaVevYtau2() const
 {
+   return eval_regularized(
+      [&] (const std::array<double,2>& m2) {
+         return getDeltaVevYtau2General(m2[0], m2[1]);
+      },
+      std::array<double,2>{p.ml2(2,2), p.me2(2,2)},
+      std::array<Triple,0>{});
+}
+
+double ThresholdCalculator::getDeltaVevYtau2General(double mL32, double mE32) const
+{
    const double Xtau2 = pow2(calcXtau());
-   const double mL32 = p.ml2(2,2);
-   const double mE32 = p.me2(2,2);
-   const double eps = mL32*0.01;
 
-   const double exact = (Xtau2*(2*std::log(mL32/mE32)*mE32*mL32 + pow2(mE32)
+   return (Xtau2*(2*std::log(mL32/mE32)*mE32*mL32 + pow2(mE32)
       - pow2(mL32)))/(4.*pow3(mE32 - mL32));
-
-   if (std::abs(mL32 - mE32) < eps) {
-     return Xtau2/(12.*mL32);
-      /*const double mL3 = std::sqrt(mL32);
-      const double mE3 = std::sqrt(mE32);
-      const double lim = Xtau2/(12.*mL32);
-      const double mE32Shifted2 = pow2(mL3 + std::abs(mE3 - mL3)/2.);
-      const double shifted = (Xtau2*(2*std::log(mL32/mE32Shifted2)*mE32Shifted2*mL32
-	 + pow2(mE32Shifted2) - pow2(mL32)))/(4.*pow3(mE32Shifted2 - mL32));
-      if (!isGeneralStable(exact, shifted, lim)) return lim;*/
-   }
-
-   return exact;
 }
 
 /**
@@ -1202,114 +1189,28 @@ double ThresholdCalculator::getDeltaYtauYb() const
 
 double ThresholdCalculator::getDeltaLambdaYb4G32(int omitLogs) const
 {
+   // The expression for general masses loses ~10 digits at a relative
+   // distance of 0.02 between two squared masses (~1e-4 absolute
+   // error), so it is replaced by its limit within a distance of 0.1.
+   return eval_regularized(
+      [&] (const std::array<double,3>& m2) {
+         return getDeltaLambdaYb4G32General(m2[0], m2[1], m2[2], omitLogs);
+      },
+      std::array<double,3>{p.mq2(2,2), p.md2(2,2), pow2(p.MG)},
+      std::array<Triple,0>{}, 1e-1);
+}
+
+double ThresholdCalculator::getDeltaLambdaYb4G32General(double mQ32, double mD32, double m32, int omitLogs) const
+{
    using std::log;
    using himalaya::dilog;
 
    const double MR2 = pow2(p.scale);
    const double lMR = omitLogs*log(MR2);
-   const double mQ32 = p.mq2(2,2);
-   const double mD32 = p.md2(2,2);
-   const double m32 = pow2(p.MG);
    const double mQ3 = std::sqrt(mQ32);
    const double mD3 = std::sqrt(mD32);
    const double m3 = std::sqrt(m32);
    const double Xb = calcXb();
-   const double Xb2 = pow2(Xb);
-   const double eps = 0.01*mQ3;
-   const double lmQ3MR = log(mQ32) - lMR;
-   const double lmD3MR = log(mD32) - lMR;
-
-   if (std::abs(mQ3 - m3) < eps && std::abs(mD3 - m3) < eps && std::abs(mQ3 - mD3) < eps) {
-      return (-8*(Xb*(-12*mQ32*Xb + 4*mQ3*pow2(Xb) - 24*pow3(mQ3) + pow3(Xb)) + 8*mQ3*
-        lMR*(-3*mQ32*Xb - 3*mQ3*pow2(Xb) + 3*pow3(mQ3) + pow3(Xb)) -
-        16*mQ3*log(mQ3)*(-3*mQ32*Xb - 3*mQ3*pow2(Xb) + 3*pow3(mQ3) + 3*lMR
-        *pow3(mQ3) + pow3(Xb)) + 48*pow2(log(mQ3))*pow4(mQ3) + 12*
-        pow2(lMR)*pow4(mQ3)))/(3.*pow4(mQ3));
-   } else if (std::abs(mD3 - mQ3) < eps) {
-     return (-4*(-48*pow3(m3)*pow3(Xb)*pow4(mQ3) + 156*lmQ3MR*pow3(m3)*pow3(Xb)*pow4(
-        mQ3) - 124*log(m32/MR2)*pow3(m3)*pow3(Xb)*pow4(mQ3) - 192*Xb2*pow4(m3)*
-        pow4(mQ3) + 96*lmQ3MR*Xb2*pow4(m3)*pow4(mQ3) + 96*Xb2*log(m32/MR2)*
-        pow4(m3)*pow4(mQ3) + 24*mQ32*pow4(m3)*pow4(Xb) + 54*lmQ3MR*mQ32*pow4(
-        m3)*pow4(Xb) - 78*mQ32*log(m32/MR2)*pow4(m3)*pow4(Xb) - 20*m32*pow4(
-        mQ3)*pow4(Xb) - 15*lmQ3MR*m32*pow4(mQ3)*pow4(Xb) + 39*m32*log(m32/MR2)*
-        pow4(mQ3)*pow4(Xb) + 16*mQ32*pow3(Xb)*pow5(m3) - 264*lmQ3MR*mQ32*pow3(
-        Xb)*pow5(m3) + 248*mQ32*log(m32/MR2)*pow3(Xb)*pow5(m3) - 96*Xb*pow4(
-        mQ3)*pow5(m3) + 192*lmQ3MR*Xb*pow4(mQ3)*pow5(m3) - 96*Xb*log(m32/MR2)*
-        pow4(mQ3)*pow5(m3) + m32*Xb*log(m32/mQ32)*(66*m32*mQ32*pow3(Xb) - 31*
-        pow3(Xb)*pow4(m3) + 156*m3*Xb2*pow4(mQ3) - 39*pow3(Xb)*pow4(mQ3) + 24*
-        pow3(m3)*(-11*mQ32*Xb2 + 8*pow4(mQ3)) + 124*Xb2*pow5(m3)) + 48*mQ32*
-        Xb2*pow6(m3) - 48*mQ32*Xb2*log(m32/MR2)*pow6(m3) - 48*pow4(mQ3)*pow6(
-        m3) + 48*log(m32/MR2)*pow4(mQ3)*pow6(m3) - 8*pow4(Xb)*pow6(m3) - 31*
-        lmQ3MR*pow4(Xb)*pow6(m3) + 39*log(m32/MR2)*pow4(Xb)*pow6(m3) + 192*m32*
-        Xb2*pow6(mQ3) - 240*lmQ3MR*m32*Xb2*pow6(mQ3) + 192*Xb*pow3(m3)*pow6(
-        mQ3) - 192*lmQ3MR*Xb*pow3(m3)*pow6(mQ3) + 96*(m3 + 2*Xb)*dilog(1 - m32/
-        mQ32)*pow3(m3)*pow6(mQ3) + 96*Xb*log(m32/MR2)*pow3(m3)*pow6(mQ3) - 96*
-        lmQ3MR*Xb*log(m32/MR2)*pow3(m3)*pow6(mQ3) + 96*Xb*pow2(lmQ3MR)*pow3(m3)
-        *pow6(mQ3) + 32*m3*pow3(Xb)*pow6(mQ3) - 16*lmQ3MR*m3*pow3(Xb)*pow6(mQ3)
-        + 156*pow4(m3)*pow6(mQ3) - 144*lmQ3MR*pow4(m3)*pow6(mQ3) + 24*log(m32/
-        MR2)*pow4(m3)*pow6(mQ3) - 48*lmQ3MR*log(m32/MR2)*pow4(m3)*pow6(mQ3) +
-        72*pow2(lmQ3MR)*pow4(m3)*pow6(mQ3) + 4*pow4(Xb)*pow6(mQ3) - 8*lmQ3MR*
-        pow4(Xb)*pow6(mQ3) + 124*lmQ3MR*pow3(Xb)*pow7(m3) - 124*log(m32/MR2)*
-        pow3(Xb)*pow7(m3) - 144*m32*pow8(mQ3) + 144*lmQ3MR*m32*pow8(mQ3) - 96*
-        m3*Xb*pow8(mQ3) - 48*Xb2*pow8(mQ3) + 96*lmQ3MR*Xb2*pow8(mQ3) - 48*m32*
-        pow2(lmQ3MR)*pow8(mQ3) + 36*power10(mQ3) - 72*lmQ3MR*power10(mQ3) + 24*
-        pow2(lmQ3MR)*power10(mQ3)))/(3.*pow2(m32 - mQ32)*pow6(mQ3));
-   } else if (std::abs(m3 - mQ3) < eps) {
-     return 12 - 8*lmQ3MR + (8*(-13*mD32 + 13*mQ32 + 2*lmQ3MR*(3*mD32 - mQ3*(3*mQ3 +
-        8*Xb)) + 8*Xb2))/(mD32 - mQ32) - (2*pow2(lmQ3MR)*(-2*mD32*mQ3*(27*mQ3 +
-        40*Xb) + (43*mQ3 + 16*Xb)*pow3(mQ3) + 27*pow4(mD3)))/pow2(mD32 - mQ32)
-        + (lmQ3MR*(-16*mQ32*Xb2 - 6*mD32*(43*mQ32 + 8*Xb2) - 256*mQ3*pow3(Xb) +
-        129*pow4(mD3) + 177*pow4(mQ3) - 128*pow4(Xb)))/pow2(mD32 - mQ32) + (
-        lmQ3MR*(-32*pow2(-(mQ3*Xb2) + pow3(mQ3)) + 2*(89*mQ32 + 56*Xb2)*pow4(
-        mD3) + 2*lmQ3MR*mD32*(-2*mD32*mQ3*(11*mQ3 + 40*Xb) + (27*mQ3 + 16*Xb)*
-        pow3(mQ3) + 11*pow4(mD3)) - mD32*(112*mQ32*Xb2 + 105*pow4(mQ3) + 32*
-        pow4(Xb)) - 89*pow6(mD3)))/pow2(-(mD3*mQ32) + pow3(mD3)) + (4*(8*pow2(-
-        (mQ3*Xb2) + pow3(mQ3)) - 2*(11*mQ32 + 32*mQ3*Xb + 8*Xb2)*pow4(mD3) - 8*
-        mD32*dilog(1 - mQ32/mD32)*(-8*Xb*pow3(mQ3) - 4*mQ3*pow3(Xb) + 2*pow4(
-        mQ3) + pow4(Xb)) + mD32*(32*mQ32*Xb2 + 64*Xb*pow3(mQ3) + 128*mQ3*pow3(
-        Xb) - 3*pow4(mQ3) + 56*pow4(Xb)) + 17*pow6(mD3)))/pow2(-(mD3*mQ32) +
-        pow3(mD3)) - (16*log(mD32/mQ32)*((9*mQ32 - 8*mQ3*Xb - 8*Xb2)*pow4(mD3)
-        + 2*mQ32*(-6*mQ32*Xb2 - 4*Xb*pow3(mQ3) + 4*mQ3*pow3(Xb) + 3*pow4(mQ3) +
-        5*pow4(Xb)) + 2*mD32*(10*mQ32*Xb2 + 8*Xb*pow3(mQ3) + 12*mQ3*pow3(Xb) -
-        6*pow4(mQ3) + 7*pow4(Xb)) - 3*pow6(mD3) + 2*lmQ3MR*((-3*mQ32 + 4*Xb2)*
-        pow4(mD3) + mD32*(-8*mQ32*Xb2 - 4*Xb*pow3(mQ3) - 4*mQ3*pow3(Xb) + 4*
-        pow4(mQ3) - 2*pow4(Xb)) - 2*mQ32*(-2*mQ32*Xb2 - 2*Xb*pow3(mQ3) + 2*mQ3*
-        pow3(Xb) + pow4(mQ3) + 2*pow4(Xb)) + pow6(mD3))))/pow3(mD32 - mQ32) - (
-        16*pow2(log(mD32/mQ32))*(2*mD32*mQ32*(5*mQ32*Xb2 + 8*Xb*pow3(mQ3) + 4*
-        mQ3*pow3(Xb) - 4*pow4(mQ3) - 3*pow4(Xb)) + 2*pow4(mD3)*(-7*mQ32*Xb2 -
-        4*Xb*pow3(mQ3) - 2*mQ3*pow3(Xb) + 4*pow4(mQ3) - 2*pow4(Xb)) + pow4(mQ3)
-        *(-2*mQ32*Xb2 - 8*Xb*pow3(mQ3) - 4*mQ3*pow3(Xb) + 3*pow4(mQ3) + 2*pow4(
-        Xb)) + (-4*mQ32 + 6*Xb2)*pow6(mD3) + pow8(mD3)))/pow4(mD32 - mQ32);
-   } else if (std::abs(m3 - mD3) < eps) {
-     return 12 - 8*lmQ3MR + (8*(-13*mD32 + 13*mQ32 + 2*lmQ3MR*(3*mD32 - 3*mQ32 + 8*
-        mD3*Xb) - 8*Xb2))/(mD32 - mQ32) - (2*pow2(lmQ3MR)*(-54*mD32*mQ32 - 80*
-        mD3*mQ32*Xb + 16*Xb*pow3(mD3) + 43*pow4(mD3) + 27*pow4(mQ3)))/pow2(mD32
-        - mQ32) + (lmQ3MR*(-48*mQ32*Xb2 - 2*mD32*(129*mQ32 + 8*Xb2) - 256*mD3*
-        pow3(Xb) + 177*pow4(mD3) + 129*pow4(mQ3) - 128*pow4(Xb)))/pow2(mD32 -
-        mQ32) + 16*pow2(log(mD32/mQ32))*(-2.375 - (10*mD3*Xb)/(mD32 - mQ32) - (
-        2*(3*mD32 - mQ32)*Xb2)/pow2(mD32 - mQ32) - (4*mD3*pow3(Xb))/pow2(mD32 -
-        mQ32) + (2*mD32*(3*mD32 + mQ32)*pow4(Xb))/pow4(mD32 - mQ32)) + (log(
-        mD32/mQ32)*(-352*mD32*mQ32*Xb2 - 512*mQ32*Xb*pow3(mD3) - 128*mD3*mQ32*
-        pow3(Xb) - 384*pow3(mD3)*pow3(Xb) - 363*mQ32*pow4(mD3) + 176*Xb2*pow4(
-        mD3) + 363*mD32*pow4(mQ3) + 256*mD3*Xb*pow4(mQ3) + 176*Xb2*pow4(mQ3) -
-        288*mD32*pow4(Xb) - 96*mQ32*pow4(Xb) + 256*Xb*pow5(mD3) + 121*pow6(mD3)
-        - 4*lmQ3MR*(-32*pow3(mD3)*(5*mQ32*Xb - pow3(Xb)) + (-57*mQ32 + 32*Xb2)*
-        pow4(mD3) + 32*Xb2*pow4(mQ3) + 16*mD3*(-2*mQ32*pow3(Xb) + 5*Xb*pow4(
-        mQ3)) + mD32*(-64*mQ32*Xb2 + 57*pow4(mQ3) - 32*pow4(Xb)) - 16*mQ32*
-        pow4(Xb) + 80*Xb*pow5(mD3) + 19*pow6(mD3) - 19*pow6(mQ3)) + 2*lmD3MR*(-
-        32*pow3(mD3)*(5*mQ32*Xb - 4*pow3(Xb)) - 33*mQ32*pow4(mD3) + 33*mD32*
-        pow4(mQ3) + 80*mD3*Xb*pow4(mQ3) + 80*Xb*pow5(mD3) + 11*pow6(mD3) - 11*
-        pow6(mQ3)) - 121*pow6(mQ3)))/pow3(mD32 - mQ32) + (4*(-64*mD3*mQ32*Xb*(
-        mQ32 - 2*Xb2) + 64*mQ32*Xb*pow3(mD3) - (3*mQ32 + 16*Xb2)*pow4(mD3) -
-        16*Xb2*pow4(mQ3) + 56*mQ32*pow4(Xb) - 8*mQ32*dilog(1 - mD32/mQ32)*(-8*
-        Xb*pow3(mD3) - 4*mD3*pow3(Xb) + 2*pow4(mD3) + pow4(Xb)) + mD32*(32*
-        mQ32*Xb2 - 22*pow4(mQ3) + 8*pow4(Xb)) + 8*pow6(mD3) + 17*pow6(mQ3)))/
-        pow2(-(mD32*mQ3) + pow3(mQ3)) - (lmD3MR*((105*mQ32 - 64*Xb2)*pow4(mD3)
-        - 112*Xb2*pow4(mQ3) - 2*lmQ3MR*mQ32*(-22*mD32*mQ32 - 80*mD3*mQ32*Xb +
-        16*Xb*pow3(mD3) + 27*pow4(mD3) + 11*pow4(mQ3)) + 32*mQ32*pow4(Xb) +
-        mD32*(112*mQ32*Xb2 - 178*pow4(mQ3) + 32*pow4(Xb)) + 32*pow6(mD3) + 89*
-        pow6(mQ3)))/pow2(-(mD32*mQ3) + pow3(mQ3));
-   }
 
    return 16*(-2*pow2(lMR) + (16*Xb*(m3*(m32 - mD32)*(m32 - mQ32)*log(mD3) - (m32 -
         mQ32)*dilog(1 - m32/mD32)*pow3(m3) + (m32 - mD32)*dilog(1 - m32/mQ32)*
@@ -1362,45 +1263,11 @@ double ThresholdCalculator::getDeltaLambdaYb4G32(int omitLogs) const
 
 double ThresholdCalculator::getDeltaLambdaYb6(int omitLogs) const
 {
-   using std::log;
-   using himalaya::dilog;
-
-   const double mQ32 = p.mq2(2,2);
-   const double mD32 = p.md2(2,2);
-   const double mQ3 = std::sqrt(mQ32);
-   const double mD3 = std::sqrt(mD32);
-   const double mA = p.MA;
-   const double sbeta = calcSinBeta();
-   const double cbeta = calcCosBeta();
-   const double Xb = calcXb();
-   const double Yb = calcYb();
-   const double Mu = p.mu;
-   const double Xb2 = pow2(Xb);
-   const double mA2 = pow2(mA);
-   const double Mu2 = pow2(Mu);
-   const double eps = mQ3*0.01;
-
-   if (std::abs(mD3 - mQ3) < eps && std::abs(mA - mQ3) < eps && std::abs(Mu - mQ3) < eps) {
-     const double M = std::sqrt(mQ3*mD3);
-     // The expression is the threshold correction in units of the
-     // MSSM Yukawa couplings; convert to units of the SM Yukawa couplings
-     // (yb_SM = yb_MSSM*cos(beta), yt_SM = yt_MSSM*sin(beta)), as in
-     // the expression for general masses below.
-     return 1/pow6(cbeta)*(30.*pow4(cbeta)*(Xb2*pow2(M)*(Xb2*(0.2 + 0.7*pow2(cbeta) - 0.1*pow2(
-        sbeta)) + 0.17495808000000004*Xb*Yb*pow2(sbeta) - 0.004229546666666551*
-        pow2(sbeta)*pow2(Yb)) + (Xb2*(-0.4 - 2.8*pow2(cbeta) + 
-        0.5375628799999999*pow2(sbeta)) + 0.10016767999999983*Xb*Yb*pow2(sbeta)
-        + 0.025041919999999957*pow2(sbeta)*pow2(Yb))*pow4(M) - 
-        0.0041457066666666705*pow2(sbeta)*pow2(Yb)*pow4(Xb) + (0.8 + pow2(
-        cbeta) - 0.6699863197821283*pow2(sbeta))*pow6(M) - 0.06666666666666667*
-        pow2(cbeta)*pow6(Xb)))/pow6(M);
-   }
-
    return eval_regularized(
       [&] (const std::array<double,4>& m2) {
          return getDeltaLambdaYb6General(m2[0], m2[1], m2[2], m2[3], omitLogs);
       },
-      std::array<double,4>{mQ32, mD32, Mu2, mA2},
+      std::array<double,4>{p.mq2(2,2), p.md2(2,2), pow2(p.mu), pow2(p.MA)},
       std::array<Triple,3>{Triple{3,0,0}, Triple{3,1,1}, Triple{3,0,1}});
 }
 
@@ -3266,92 +3133,66 @@ double ThresholdCalculator::getDeltaLambdaYt4Yb2General(double mQ32, double mU32
 
 double ThresholdCalculator::getDeltaLambdaYtau4Yb2(int omitLogs) const
 {
+   return eval_regularized(
+      [&] (const std::array<double,4>& m2) {
+         return getDeltaLambdaYtau4Yb2General(m2[0], m2[1], m2[2], m2[3], omitLogs);
+      },
+      std::array<double,4>{p.mq2(2,2), p.md2(2,2), p.ml2(2,2), p.me2(2,2)},
+      std::array<Triple,0>{});
+}
+
+double ThresholdCalculator::getDeltaLambdaYtau4Yb2General(double mQ32, double mD32, double mL32, double mE32, int omitLogs) const
+{
    using std::log;
 
    const double Xb = calcXb();
    const double Xtau = calcXtau();
    const double Xtau2 = pow2(Xtau);
-   const double mQ32 = p.mq2(2,2);
-   const double mD32 = p.md2(2,2);
-   const double mD3 = std::sqrt(mD32);
-   const double mQ3 = std::sqrt(mQ32);
-   const double mL3 = std::sqrt(p.ml2(2,2));
-   const double mE3 = std::sqrt(p.me2(2,2));
+   const double mL3 = std::sqrt(mL32);
+   const double mE3 = std::sqrt(mE32);
    const double cbeta = calcCosBeta();
    const double sbeta = calcSinBeta();
    const double lmQ3MR = omitLogs*std::log(mQ32 / pow2(p.scale));
-   const double eps = mQ3*0.01;
 
-   if (std::abs(mE3 - mL3) < eps && std::abs(mD3 - mQ3) < eps) {
-      return (-4*lmQ3MR*Xb*Xtau*(-6*pow2(mL3) + Xtau2))/(cbeta*sbeta*pow4(mL3));
-   }
-
-   if (std::abs(mE3 - mL3) < eps) {
-      return (-4*Xb*Xtau*(-6*pow2(mL3) + Xtau2)*((-1 + lmQ3MR)*(mD32 - mQ32) + mD32*log(
-        mD32/mQ32)))/(cbeta*(mD32 - mQ32)*sbeta*pow4(mL3));
-   }
-
-   if (std::abs(mD3 - mQ3) < eps) {
-      const double mE32 = pow2(mE3);
-      const double mL32 = pow2(mL3);
-      return (-24*lmQ3MR*Xb*Xtau*(2*(-mE32 + mL32)*Xtau2 + log(mE32/mL32)*(mL32*Xtau2
-        + mE32*(2*mL32 + Xtau2) - pow4(mE3) - pow4(mL3))))/(cbeta*sbeta*pow3(
-        mE32 - mL32));
-   }
-
-   const double exact
-      = (-24*Xb*Xtau*((-1 + lmQ3MR)*(mD32 - mQ32) + mD32*log(mD32/mQ32))*(2*
+   return (-24*Xb*Xtau*((-1 + lmQ3MR)*(mD32 - mQ32) + mD32*log(mD32/mQ32))*(2*
         Xtau2*(-pow2(mE3) + pow2(mL3)) + log(pow2(mE3)/pow2(mL3))*(Xtau2*pow2(
         mL3) + pow2(mE3)*(Xtau2 + 2*pow2(mL3)) - pow4(mE3) - pow4(mL3))))/(
         cbeta*(mD32 - mQ32)*sbeta*pow3(pow2(mE3) - pow2(mL3)));
 
-   return exact;
 }
 
 double ThresholdCalculator::getDeltaLambdaYtau2Yb4(int omitLogs) const
 {
+   return eval_regularized(
+      [&] (const std::array<double,4>& m2) {
+         return getDeltaLambdaYtau2Yb4General(m2[0], m2[1], m2[2], m2[3], omitLogs);
+      },
+      std::array<double,4>{p.mq2(2,2), p.md2(2,2), p.ml2(2,2), p.me2(2,2)},
+      std::array<Triple,0>{});
+}
+
+double ThresholdCalculator::getDeltaLambdaYtau2Yb4General(double mQ32, double mD32, double mL32, double mE32, int omitLogs) const
+{
    const double Xb = calcXb();
    const double Xtau = calcXtau();
    const double Xb2 = pow2(Xb);
-   const double mL3 = std::sqrt(p.ml2(2,2));
-   const double mE3 = std::sqrt(p.me2(2,2));
-   const double mQ32 = p.mq2(2,2);
-   const double mD32 = p.md2(2,2);
+   const double mL3 = std::sqrt(mL32);
+   const double mE3 = std::sqrt(mE32);
    const double mD3 = std::sqrt(mD32);
    const double mQ3 = std::sqrt(mQ32);
-   const double lmE3MR = omitLogs*std::log(pow2(mE3)/pow2(p.scale));
-   const double lmL3MR = omitLogs*std::log(pow2(mL3)/pow2(p.scale));
-   const double lmD3MR = omitLogs*std::log(pow2(mD3)/pow2(p.scale));
-   const double lmQ3MR = omitLogs*std::log(mQ32 / pow2(p.scale));
+   const double lmE3MR = omitLogs*std::log(mE32/pow2(p.scale));
+   const double lmL3MR = omitLogs*std::log(mL32/pow2(p.scale));
+   const double lmD3MR = omitLogs*std::log(mD32/pow2(p.scale));
+   const double lmQ3MR = omitLogs*std::log(mQ32/pow2(p.scale));
    const double cbeta = calcCosBeta();
    const double sbeta = calcSinBeta();
-   const double eps = mQ3*0.01;
 
-   if (std::abs(mE3 - mL3) < eps && std::abs(mD3 - mQ3) < eps) {
-      return (-4*lmL3MR*Xb*(-6*mQ32 + Xb2)*Xtau)/(cbeta*sbeta*pow4(mQ3));
-   }
-
-   if (std::abs(mE3 - mL3) < eps) {
-      return (24*lmL3MR*Xb*Xtau*(2*(mD32 - mQ32)*Xb2 + lmQ3MR*(mQ32*Xb2 + mD32*(2*mQ32
-        + Xb2) - pow4(mD3) - pow4(mQ3)) + lmD3MR*(-(mQ32*Xb2) - mD32*(2*mQ32 +
-        Xb2) + pow4(mD3) + pow4(mQ3))))/(cbeta*sbeta*pow3(mD32 - mQ32));
-   }
-
-   if (std::abs(mD3 - mQ3) < eps) {
-      const double mE32 = pow2(mE3);
-      const double mL32 = pow2(mL3);
-      return (-4*(-mE32 + lmE3MR*mE32 + mL32 - lmL3MR*mL32)*Xb*(-6*mQ32 + Xb2)*Xtau)/(
-        cbeta*(mE32 - mL32)*sbeta*pow4(mQ3));
-   }
-
-   const double exact
-      = (24*Xb*Xtau*(-pow2(mE3) + lmE3MR*pow2(mE3) + pow2(mL3) -
+   return (24*Xb*Xtau*(-pow2(mE3) + lmE3MR*pow2(mE3) + pow2(mL3) -
         lmL3MR*pow2(mL3))*(2*(mD32 - mQ32)*Xb2 + lmQ3MR*(mQ32*
         Xb2 + mD32*(2*mQ32 + Xb2) - pow4(mD3) - pow4(mQ3)) + lmD3MR
         *(-(mQ32*Xb2) - mD32*(2*mQ32 + Xb2) + pow4(mD3) + pow4(mQ3))))/(cbeta*
         sbeta*(pow2(mE3) - pow2(mL3))*pow3(mD32 - mQ32));
 
-   return exact;
 }
 
 //        at*as^n threshold corrections with limits and DR' -> MS shifts                //

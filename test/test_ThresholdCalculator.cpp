@@ -635,3 +635,90 @@ TEST_CASE("test_lambda_yt6_SUSYHD")
                   delta_lambda_yt6_SUSYHD(p, 1), eps);
    }
 }
+
+
+TEST_CASE("test_threshold_corrections_near_degenerate_masses")
+{
+   // The threshold corrections at points close to degenerate masses
+   // (within the 1% windows, where a constant limit was used before),
+   // compared to the expressions for general masses, evaluated with
+   // 250 digits.  mU3 is chosen != mQ3, because otherwise
+   // Parameters::validate() shifts mQ3 by a relative 1e-8.
+   using TCO = ThresholdCouplingOrders;
+
+   const struct {
+      TCO order;
+      double mQ3, mD3, m3, mL3, mE3, mu, mA, expected;
+   } data[] = {
+      {TCO::VEV_YB2,               1,  1.003,    1.7,    1.2,    0.8,   0.15,    1.3, 1.318540817486876},
+      {TCO::VEV_YB2,               1,      1,    1.7,    1.2,    0.8,   0.15,    1.3, 1.3225},
+      {TCO::VEV_YTAU2,             1,    0.7,    1.7,    1.2, 1.2036,   0.15,    1.3, 0.009231539714953966},
+      {TCO::LAMBDA_YB4_G32,        1,  1.003,      1,    1.2,    0.8,   0.15,    1.3, 75.89710804358614},
+      {TCO::LAMBDA_YB4_G32,    1.003,      1,    1.5,    1.2,    0.8,   0.15,    1.3, 0.20108314533695879},
+      {TCO::LAMBDA_YB4_G32,        1,      1,    1.5,    1.2,    0.8,   0.15,    1.3, 0.069801262996721},
+      {TCO::LAMBDA_YB4_G32,        1,    0.7,  1.003,    1.2,    0.8,   0.15,    1.3, 294.5132793353575},
+      {TCO::LAMBDA_YB4_G32,      1.4,      1,  1.003,    1.2,    0.8,   0.15,    1.3, -44.64260521863988},
+      {TCO::LAMBDA_YTAU4_YB2,    1.3, 1.3039,    1.7,    1.2,    0.8,   0.15,    1.3, 116.10541118801038},
+      {TCO::LAMBDA_YTAU4_YB2,      1,    0.7,    1.7,    1.2, 1.2036,   0.15,    1.3, -47.68213623115238},
+      {TCO::LAMBDA_YTAU4_YB2,    1.3, 1.3039,    1.7,    1.2, 1.1964,   0.15,    1.3, 80.4505369469805},
+      {TCO::LAMBDA_YTAU2_YB4,    1.3, 1.3039,    1.7,    1.2,    0.8,   0.15,    1.3, 0.8451698797991287},
+      {TCO::LAMBDA_YTAU2_YB4,      1,    0.7,    1.7,    1.2, 1.2036,   0.15,    1.3, -25.558771534943535},
+      {TCO::LAMBDA_YTAU2_YB4,    1.3, 1.3039,    1.7,    1.2, 1.1964,   0.15,    1.3, 22.831258425422625},
+      {TCO::LAMBDA_YB6,            1,  1.005,    1.7,    1.2,    0.8,  0.995, 1.0025, 1659990.2531871155},
+      {TCO::LAMBDA_YB6,            1,  1.005,    1.7,    1.2,    0.8, -0.995, 1.0025, 697717.8621681151},
+      {TCO::LAMBDA_YB6,            1,  1.005,    1.7,    1.2,    0.8,      1,      1, 1631371.8114726979},
+      {TCO::LAMBDA_YB6,            1,      1,    1.7,    1.2,    0.8,      1,      1, 1693938.8491511361},
+   };
+
+   const auto eps = [] (TCO order) {
+      switch (order) {
+      case TCO::LAMBDA_YB4_G32: return 1e-5;
+      case TCO::LAMBDA_YB6: return 3e-5;
+      default: break;
+      }
+      return 1e-7;
+   };
+
+   for (const auto& d: data) {
+      INFO("order = " << static_cast<int>(d.order) << ", (mQ3,mD3,m3,mL3,mE3,mu,mA)/MS = ("
+           << d.mQ3 << "," << d.mD3 << "," << d.m3 << "," << d.mL3 << "," << d.mE3 << ","
+           << d.mu << "," << d.mA << ")");
+
+      const double MS = 1000;
+      const double tb = 10;
+      const double beta = std::atan(tb);
+      const double v = 245.;
+      Parameters p;
+      p.scale = MS;
+      p.mu    = d.mu*MS;
+      p.g1    = 0.448494;
+      p.g2    = 0.607902;
+      p.g3    = 1.05733;
+      p.vu    = v*std::sin(beta);
+      p.vd    = v*std::cos(beta);
+      p.mq2   = std::pow(d.mQ3*MS, 2)*RM33::Identity();
+      p.mu2   = 2.1*MS*MS*RM33::Identity();
+      p.md2   = std::pow(d.mD3*MS, 2)*RM33::Identity();
+      p.ml2   = std::pow(d.mL3*MS, 2)*RM33::Identity();
+      p.me2   = std::pow(d.mE3*MS, 2)*RM33::Identity();
+      p.Au.setZero();
+      p.Ad.setZero();
+      p.Ae.setZero();
+      p.Au(2,2) = 1.5*MS;
+      p.Ad(2,2) = -0.8*MS;
+      p.Ae(2,2) = 1.1*MS;
+      p.Yu.setZero();
+      p.Yd.setZero();
+      p.Ye.setZero();
+      p.Yu(2,2) = 0.8;
+      p.Yd(2,2) = 0.3;
+      p.Ye(2,2) = 0.1;
+      p.M1    = 0.4*MS;
+      p.M2    = 0.6*MS;
+      p.MG    = d.m3*MS;
+      p.MA    = d.mA*MS;
+      p.validate(false);
+
+      CHECK_CLOSE(threshold(p, d.order), d.expected, eps(d.order));
+   }
+}

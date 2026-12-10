@@ -230,11 +230,15 @@ private:
     * @return delta_lambda_v_yb^2
     */
    double getDeltaVevYb2() const;
+   /// getDeltaVevYb2 for general masses (arguments: squared masses)
+   double getDeltaVevYb2General(double, double) const;
    /**
     * Returns delta_lambda_v_ytau^2
     * @return delta_lambda_v_ytau^2
     */
    double getDeltaVevYtau2() const;
+   /// getDeltaVevYtau2 for general masses (arguments: squared masses)
+   double getDeltaVevYtau2General(double, double) const;
    /**
     * Returns delta_lambda_v_g1^2
     * @param omitLogs an integer key to omit all mu terms
@@ -294,6 +298,8 @@ private:
     * @return delta_lambda_yb4_g32
     */
    double getDeltaLambdaYb4G32(int omitLogs) const;
+   /// getDeltaLambdaYb4G32 for general masses (arguments: squared masses, omitLogs)
+   double getDeltaLambdaYb4G32General(double, double, double, int) const;
    /**
     * Returns delta_lambda_yb6
     * @param omitLogs an integer key to omit all mu terms
@@ -340,12 +346,16 @@ private:
     * @return delta_lambda_ytau4_yb2
     */
    double getDeltaLambdaYtau4Yb2(int omitLogs) const;
+   /// getDeltaLambdaYtau4Yb2 for general masses (arguments: squared masses, omitLogs)
+   double getDeltaLambdaYtau4Yb2General(double, double, double, double, int) const;
    /**
     * Returns delta_lambda_ytau2_yb4
     * @param omitLogs an integer key to omit all mu terms
     * @return delta_lambda_ytau2_yb4
     */
    double getDeltaLambdaYtau2Yb4(int omitLogs) const;
+   /// getDeltaLambdaYtau2Yb4 for general masses (arguments: squared masses, omitLogs)
+   double getDeltaLambdaYtau2Yb4General(double, double, double, double, int) const;
    /// calculate beta
    double calcBeta() const;
    /// calculate tan(beta)
