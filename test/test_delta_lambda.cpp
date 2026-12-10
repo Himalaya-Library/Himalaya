@@ -2,8 +2,12 @@
 
 #include "himalaya/HierarchyCalculator.hpp"
 
+#include "himalaya/mh2_eft/EFTFlags.hpp"
 #include "himalaya/mh2_eft/Mh2EFTCalculator.hpp"
+#include "himalaya/mh2_eft/ThresholdCalculator.hpp"
 #include "himalaya/misc/CouplingOrders.hpp"
+
+#include <cmath>
 
 #include <Eigen/Core>
 #include <Eigen/Eigenvalues>
@@ -358,4 +362,40 @@ TEST_CASE("test_delta_lambda_ab_as^2")
    CHECK(ho.getDLambdaUncertainty(3) == 0);
    CHECK(ho.getDLambda(3) == 0);
    CHECK(ho.getDLambdaDRbarPrimeToMSbarShift(3) == 0);
+}
+
+
+/// The DR' -> MS-bar shift of Delta lambda at O(at*as) equals the
+/// difference of the MS-bar and DR' threshold corrections of
+/// O(at*as).  (Before, the shift contained the 1-loop prefactor
+/// twice.)
+TEST_CASE("test_delta_lambda_2L_DRbarPrime_to_MSbar_shift")
+{
+   using namespace himalaya::mh2_eft;
+
+   for (const double xt: {0., 2., -2.45}) {
+      auto p = make_point(2000., 10., xt);
+      himalaya::HierarchyCalculator hc(p, false);
+      const auto ho = hc.calculateDMh3L(false);
+
+      // threshold corrections at the stop masses, as in HierarchyCalculator
+      p.validate(false);
+      auto p_mass_ES = p;
+      p_mass_ES.mu2(2,2) = pow2(p.MSt(0));
+      p_mass_ES.mq2(2,2) = pow2(p.MSt(1));
+      const ThresholdCalculator tc(p_mass_ES, false);
+
+      const double v2 = pow2(p.vu) + pow2(p.vd);
+      const double gt = std::sqrt(2.)*p.Mt/std::sqrt(v2);
+      const double Pi = 3.1415926535897932384626433832795;
+      const double pref_2L = pow2(1./pow2(4*Pi)) * pow2(p.Mt * gt * p.g3);
+      const double lambda_2L_MS = pref_2L*tc.getThresholdCorrection(
+         ThresholdCouplingOrders::LAMBDA_AT_AS, RenSchemes::TEST, 1)/v2;
+      const double lambda_2L_DRp = pref_2L*tc.getThresholdCorrection(
+         ThresholdCouplingOrders::LAMBDA_AT_AS, RenSchemes::DRBARPRIME, 1)/v2;
+
+      INFO("Xt/MS = " << xt);
+      CHECK_CLOSE(ho.getDLambda(2), lambda_2L_DRp, 1e-10);
+      CHECK_CLOSE(ho.getDLambdaDRbarPrimeToMSbarShift(2), lambda_2L_MS - lambda_2L_DRp, 1e-10);
+   }
 }

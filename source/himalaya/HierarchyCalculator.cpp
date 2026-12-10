@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -41,7 +42,7 @@
 
 namespace himalaya {
 
-static bool isInfoPrinted; ///< if true, no info will be printed
+static std::atomic<bool> isInfoPrinted{false}; ///< if true, no info will be printed
 
 namespace {
 
@@ -211,9 +212,8 @@ void printInfo()
 HierarchyCalculator::HierarchyCalculator(const Parameters& p_, bool verbose_)
    : p(p_), verbose(verbose_)
 {
-   if (!isInfoPrinted && verbose) {
+   if (verbose && !isInfoPrinted.exchange(true)) {
       printInfo();
-      isInfoPrinted = true;
    }
 
    p.validate(verbose);
@@ -292,7 +292,8 @@ himalaya::HierarchyObject HierarchyCalculator::calculateDMh3L(bool isAlphab)
    ho.setDLambdaDRbarPrimeToMSbarShift(1, 0.);
    if (!isAlphab) {
       ho.setDLambda(3, ho.getDLambdaEFT());
-      ho.setDLambdaDRbarPrimeToMSbarShift(2, pref_2L*(-4*ho.getDLambda(1)
+      ho.setDLambdaDRbarPrimeToMSbarShift(2, pref_2L*(-4*tc.getThresholdCorrection(
+         mh2_eft::ThresholdCouplingOrders::LAMBDA_AT, mh2_eft::RenSchemes::DRBARPRIME, 1)
          *tc.getThresholdCorrection(mh2_eft::ThresholdCouplingOrders::YT_AS,
                                  mh2_eft::RenSchemes::DRBARPRIME, 1))/v2);
    } else {
@@ -413,12 +414,6 @@ int HierarchyCalculator::compareHierarchies(himalaya::HierarchyObject& ho)
          // estimate the uncertainty of the expansion at 3L
          const double expUncertainty3L = getExpansionUncertainty(ho, treelvl
             + Mt41L + Mt42L, 0, 0, 1);
-
-         // estimate the uncertainty of the difference of delta_lambda @ 3-loop
-         // normalized to the exact logarithms
-         calcDeltaLambda3L(ho, true);
-         /*const double deltaLambdaUncertainty = std::abs((ho.getDLambdaEFT()
-          - ho.getDLambdaH3m())/(ho.getDLambdaEFT() - ho.getDLambdaNonLog()));*/
 
          // add these errors to include the error of the expansion in the comparison
          const double currError = std::sqrt(pow2(twoLoopError/Mh2l)
