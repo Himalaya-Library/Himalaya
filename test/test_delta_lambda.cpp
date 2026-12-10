@@ -158,14 +158,14 @@ double calc_Mh2_EFT_3L(const himalaya::Parameters& pars, int zeta_switch)
 
    // calculate only logs
    const double DMh2_EFT_3L_logs_SM =
-      mhc.getDeltaMh2EFT3Loop(1,0,4) - mhc.getDeltaMh2EFT3Loop(0,0,4);
+      mhc.getDeltaMh2EFT3Loop(1,0,1) - mhc.getDeltaMh2EFT3Loop(0,0,1);
    const double DMh2_EFT_3L_logs_all =
-      mhc.getDeltaMh2EFT3Loop(1,1,4) - mhc.getDeltaMh2EFT3Loop(0,0,4);
+      mhc.getDeltaMh2EFT3Loop(1,1,1) - mhc.getDeltaMh2EFT3Loop(0,0,1);
    const double DMh2_EFT_3L_logs_mixed =
-      + mhc.getDeltaMh2EFT3Loop(1,1,4) // all logs + const
-      - mhc.getDeltaMh2EFT3Loop(1,0,4) // subtract SM logs + const
-      - mhc.getDeltaMh2EFT3Loop(0,1,4) // subtract MSSM logs + const
-      + mhc.getDeltaMh2EFT3Loop(0,0,4); // add constant
+      + mhc.getDeltaMh2EFT3Loop(1,1,1) // all logs + const
+      - mhc.getDeltaMh2EFT3Loop(1,0,1) // subtract SM logs + const
+      - mhc.getDeltaMh2EFT3Loop(0,1,1) // subtract MSSM logs + const
+      + mhc.getDeltaMh2EFT3Loop(0,0,1); // add constant
 
    double DMh2_3L = 0.;
 
