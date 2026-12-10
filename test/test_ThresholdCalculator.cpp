@@ -2,7 +2,6 @@
 #include "himalaya/mh2_eft/ThresholdCalculator.hpp"
 #include "himalaya/mh2_eft/ThresholdLoopFunctions.hpp"
 #include <cmath>
-#include <limits>
 
 #define CHECK_CLOSE(a,b,eps) CHECK((a) == doctest::Approx(b).epsilon(eps))
 
@@ -416,8 +415,6 @@ TEST_CASE("test_lambda_ytau6_degenerate")
 /// digits.  (The O(atau^2) expression is numerically less stable.)
 TEST_CASE("test_threshold_corrections_mass_clusters")
 {
-   const double nan = std::numeric_limits<double>::quiet_NaN();
-
    // masses in units of MS, mu signed
    const struct {
       double mQ3, mU3, mD3, mu, mA, mL3, mE3;
@@ -427,8 +424,7 @@ TEST_CASE("test_threshold_corrections_mass_clusters")
       {0.98 , 1    , 0.8  , -0.975, 0.92 , 1.2, 0.9 , {-10483.57296300141, -1.0145259216936008, 929.65081100199353, -40660.703562006718, 11476.844946937774}},
       {1    , 1.3  , 0.8  ,  1.025, 1.027, 1  , 0.98, {834.07319632880767, 42.336551612977505, 6935.2060868177093, -75303.853238323065, 34010.033486323372}},
       {1    , 1.3  , 0.8  ,  1.01 , 1    , 1  , 1.04, {658.83595434060203, 42.660744681904697, 7169.2979621141368, -73874.354492094932, 33524.273752203939}},
-      // O(at^2) not tested: SUSYHD expression is used for mQ3 ~ mU3 ~ mA
-      {0.976, 0.938, 0.983, -1.215, 1    , 1.2, 0.9 , {12955.902728716734, nan, 464.04021080872899, -54446.14963666631, -2083.26899352249}},
+      {0.976, 0.938, 0.983, -1.215, 1    , 1.2, 0.9 , {12955.902728716734, -15.830399524500867, 464.04021080872899, -54446.14963666631, -2083.26899352249}},
    };
 
    const ThresholdCouplingOrders orders[] = {
@@ -455,12 +451,36 @@ TEST_CASE("test_threshold_corrections_mass_clusters")
       p.validate(false);
 
       for (int i = 0; i < 5; ++i) {
-         if (std::isnan(d.expected[i])) {
-            continue;
-         }
          INFO("order " << i << ", (mQ3,mU3,mD3,mu,mA,mL3,mE3)/MS = (" << d.mQ3 << "," << d.mU3 << ","
               << d.mD3 << "," << d.mu << "," << d.mA << "," << d.mL3 << "," << d.mE3 << ")");
          CHECK_CLOSE(threshold(p, orders[i]), d.expected[i], eps[i]);
       }
+   }
+}
+
+/// O(at^2) threshold correction for nearly degenerate masses mQ3 ~
+/// mU3 ~ mA (where the SUSYHD expression for mQ3 = mU3 was used
+/// before).  The reference values are the limits of the expression
+/// for general masses, calculated with 250 digits.
+TEST_CASE("test_lambda_yt6_nearly_degenerate")
+{
+   // masses in units of MS, mu signed
+   const struct { double mQ3, mU3, mu, mA, expected; } data[] = {
+      {1   , 1.05 ,  1.3, 0.97 , 7.4100593300968431},
+      {0.98, 1    , -0.7, 1.04 , 9.7916062836063007},
+      {1   , 1.02 ,  1  , 1    , 6.8852334659931321},
+      {1   , 1.004,  1  , 0.997, 4.7822635040702697},
+   };
+
+   for (const auto& d: data) {
+      const double tb = 10, xt = 1.5;
+      auto p = make_point_mixing(tb, xt, 0, d.mu);
+      const double MS = p.scale;
+      p.mq2 = std::pow(d.mQ3*MS, 2)*RM33::Identity();
+      p.mu2 = std::pow(d.mU3*MS, 2)*RM33::Identity();
+      p.MA = d.mA*MS;
+      p.validate(false);
+      INFO("(mQ3,mU3,mu,mA)/MS = (" << d.mQ3 << "," << d.mU3 << "," << d.mu << "," << d.mA << ")");
+      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::LAMBDA_YT6), d.expected, 1e-5);
    }
 }

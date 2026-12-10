@@ -1745,11 +1745,6 @@ double ThresholdCalculator::getDeltaLambdaYt6(int omitLogs) const
    const double mA2 = pow2(p.MA);
    const double Mu2 = pow2(p.mu);
 
-   if (is_equal_rel(mQ32, mU32, 0.1) &&
-       (is_equal_rel(mQ32, mA2, 0.1) || is_equal_rel(mU32, mA2, 0.1))) {
-      return getDeltaLambdaYt6_SUSYHD(omitLogs);
-   }
-
    return eval_regularized(
       [&] (const std::array<double,4>& m2) {
          return getDeltaLambdaYt6General(m2[0], m2[1], m2[2], m2[3], omitLogs);
