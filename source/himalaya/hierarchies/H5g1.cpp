@@ -20,10 +20,10 @@ namespace hierarchies {
  * @param Al4p a double alpha_s/4/Pi
  * @param beta a double which is the mixing angle beta
  * @param Dmglst1 a double Mgl - Mst1
- * @param lmMt a double log((<renormalization scale> / Mt)^2)
- * @param lmMst1 a double log((<renormalization scale> / Mst1)^2)
- * @param lmMst2 a double log((<renormalization scale> / Mst2)^2)
- * @param lmMsq a double log((<renormalization scale> / Msq)^2)
+ * @param lmMt a double log((renormalization scale / Mt)^2)
+ * @param lmMst1 a double log((renormalization scale / Mst1)^2)
+ * @param lmMst2 a double log((renormalization scale / Mst2)^2)
+ * @param lmMsq a double log((renormalization scale / Msq)^2)
  * @param Mgl a double gluino mass
  * @param Mt a double top/bottom quark mass
  * @param Mst1 a double stop 1 mass

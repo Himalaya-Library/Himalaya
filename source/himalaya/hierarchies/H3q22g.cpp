@@ -22,8 +22,8 @@ namespace hierarchies {
  * @param Dmglst1 a double Mgl - Mst1
  * @param Dmst12 a double Mst1^2 - Mst2^2
  * @param Dmsqst1 a double Msq^2 - Mst1^2
- * @param lmMt a double log((<renormalization scale> / Mt)^2)
- * @param lmMst1 a double log((<renormalization scale> / Mst1)^2)
+ * @param lmMt a double log((renormalization scale / Mt)^2)
+ * @param lmMst1 a double log((renormalization scale / Mst1)^2)
  * @param Mt a double top/bottom quark mass
  * @param Mst1 a double stop 1 mass
  * @param Mst2 a double stop 2 mass

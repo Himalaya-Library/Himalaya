@@ -6,9 +6,9 @@
 
 
 !*********************************************************************
-!> @brief Real dilogarithm \f$\operatorname{Li}_2(x)\f$
+!> @brief Real dilogarithm \f$\mathrm{Li}_2(x)\f$
 !> @param x real argument
-!> @return \f$\operatorname{Li}_2(x)\f$
+!> @return \f$\mathrm{Li}_2(x)\f$
 !> @author Alexander Voigt
 !>
 !> Implemented as a rational function approximation with a maximum
@@ -190,8 +190,7 @@ end function fast_cdlog
 !> @param re_in real part of complex input
 !> @param im_in imaginary part of complex input
 !> @param re_out real part of complex output
-!> @param im_out imagoutary part of complex output
-!> @return log(z)
+!> @param im_out imaginary part of complex output
 !*********************************************************************
 subroutine li2c(re_in, im_in, re_out, im_out) bind(C, name="li2c_")
   use, intrinsic :: iso_c_binding, only: c_double

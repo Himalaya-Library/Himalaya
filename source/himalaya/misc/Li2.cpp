@@ -64,9 +64,9 @@ std::complex<T> log1p(const std::complex<T>& z) noexcept
 } // namespace
 
 /**
- * @brief Real dilogarithm \f$\operatorname{Li}_2(x)\f$
+ * @brief Real dilogarithm \f$\mathrm{Li}_2(x)\f$
  * @param x real argument
- * @return \f$\operatorname{Li}_2(x)\f$
+ * @return \f$\mathrm{Li}_2(x)\f$
  * @author Alexander Voigt
  *
  * Implemented as a rational function approximation with a maximum

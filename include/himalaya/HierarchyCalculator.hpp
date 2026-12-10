@@ -17,14 +17,14 @@
  *
  * @brief Definition of the HierarchyCalculator.
  *
- * Definition of the HierarchyCalculatur, which selects the best
+ * Definition of the HierarchyCalculator, which selects the best
  * suited hierarchy for the given MSSM parameter point and calculates
  * the loop corrections.
  */
 
 namespace himalaya {
    /**
-    * The HierarchyCalculatur class
+    * The HierarchyCalculator class
     */
    class HierarchyCalculator{
    public:
@@ -36,8 +36,9 @@ namespace himalaya {
       HierarchyCalculator(const Parameters& p_, bool verbose_ = true);
       /**
        * Calculates the 3-loop mass matrix and other information of the hierarchy selection process.
-       * @param isAlphab a bool which determines if the returned object is proportinal to alpha_b.
+       * @param isAlphab a bool which determines if the returned object is proportional to alpha_b.
        * @return A HierarchyObject which holds all information of the calculation.
+       * @throws runtime_error if no suitable hierarchy is found.
        */
       HierarchyObject calculateDMh3L(bool isAlphab);
       /**
@@ -49,9 +50,9 @@ namespace himalaya {
       /**
        * Calculates the hierarchy contributions for a specific hierarchy at a specific loop order.
        * @param ho a HierarchyObject with constant isAlphab.
-       * @param oneLoopFlagIn an integer flag which is 0 or 1 in order to add or omit the expanded one-loop results to the returned value, respectivley.
-       * @param twoLoopFlagIn an integer flag which is 0 or 1 in order to add or omit the expanded two-loop results to the returned value, respectivley.
-       * @param threeLoopFlagIn an integer flag which is 0 or 1 in order to add or omit the expanded three-loop results to the returned value, respectivley.
+       * @param oneLoopFlagIn an integer flag which is 1 or 0 in order to add or omit the expanded one-loop results to the returned value, respectively.
+       * @param twoLoopFlagIn an integer flag which is 1 or 0 in order to add or omit the expanded two-loop results to the returned value, respectively.
+       * @param threeLoopFlagIn an integer flag which is 1 or 0 in order to add or omit the expanded three-loop results to the returned value, respectively.
        * @throws runtime_error Throws a runtime_error if the tree-level is requested in terms of hierarchies.
        * @return The loop corrected Higgs mass matrix which contains the expanded corrections at the given order.
        */
@@ -82,19 +83,19 @@ namespace himalaya {
        */
       Eigen::Matrix2d getMt42L(const HierarchyObject& ho, unsigned shiftOneLoop, unsigned shiftTwoLoop) const;
       /**
-       * Shifts Msx1 according to the hierarchy to the MDR scheme.
+       * Shifts Mst1 (or Msb1) according to the hierarchy to the MDR scheme.
        * @param ho a HierarchyObject with constant isAlphab.
        * @param oneLoopFlag an integer flag which is 0 or 1 in order to shift the order O(alpha_s).
        * @param twoLoopFlag an integer flag which is 0 or 1 in order to shift the order O(alpha_s^2).
-       * @return A double which is the MDR sx_1 mass.
+       * @return A double which is the MDR stop_1 (or sbottom_1) mass.
        */
       double shiftMst1ToMDR(const HierarchyObject& ho, unsigned oneLoopFlag, unsigned twoLoopFlag) const;
       /**
-       * Shifts Mst2 according to the hierarchy to the MDR scheme.
+       * Shifts Mst2 (or Msb2) according to the hierarchy to the MDR scheme.
        * @param ho a HierarchyObject with constant isAlphab.
        * @param oneLoopFlag an integer flag which is 0 or 1 in order to shift the order O(alpha_s).
        * @param twoLoopFlag an integer flag which is 0 or 1 in order to shift the order O(alpha_s^2).
-       * @return A double which is the MDR stop_2 mass.
+       * @return A double which is the MDR stop_2 (or sbottom_2) mass.
        */
       double shiftMst2ToMDR(const HierarchyObject& ho, unsigned oneLoopFlag, unsigned twoLoopFlag) const;
       /**
@@ -103,7 +104,7 @@ namespace himalaya {
        * @param massMatrix the CP-even Higgs mass matrix without the corrections whose uncertainty should be estimated.
        * @param oneLoopFlag an integer flag which is 0 or 1 in order to estimate the uncertainty of the one-loop expansion terms.
        * @param twoLoopFlag an integer flag which is 0 or 1 in order to estimate the uncertainty of the two-loop expansion terms.
-       * @param threeLoopFlag an integer flag which is 0 or 1 in order to estimte the uncertainty of the three-loop expansion terms.
+       * @param threeLoopFlag an integer flag which is 0 or 1 in order to estimate the uncertainty of the three-loop expansion terms.
        * @return A double which is the estimated uncertainty.
        */
       double getExpansionUncertainty(const himalaya::HierarchyObject& ho, const Eigen::Matrix2d& massMatrix,

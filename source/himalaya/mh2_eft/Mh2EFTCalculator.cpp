@@ -759,7 +759,7 @@ double Mh2EFTCalculator::getDeltaMh2EFT3Loop(
  * @param scale the renormalization scale
  * @param mst1 the mass of the light stop quark
  * @param Xt stop mixing parameter
- * @param omitlogs factor which multiplies the logs
+ * @param omitlogs factor multiplying all logarithmic terms (1 = include, 0 = omit)
  * @return delta_Lambda 3L
  */
 double Mh2EFTCalculator::getDeltaLambdaDegenerate(

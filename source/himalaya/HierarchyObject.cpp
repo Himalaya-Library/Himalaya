@@ -54,7 +54,7 @@ Eigen::Vector2d sortVector(const Eigen::Vector2d& v)
 
 /**
  * A constructor.
- * @param isAlphab the boolean which determines wether the members are proportinal to alpha_b or alpha_t.
+ * @param isAlphab the boolean which determines whether the members are proportional to alpha_b or alpha_t.
  */
 HierarchyObject::HierarchyObject(bool isAlphab)
    : isAlphab(isAlphab)
@@ -105,7 +105,7 @@ double HierarchyObject::getAbsDiff2L() const
 }
 
 /**
- * Sets the relative difference ot the Higgs masses at two-loop level
+ * Sets the relative difference of the Higgs masses at two-loop level
  * @param relDiff2L the relative difference of the Higgs masses as a double.
  */
 void HierarchyObject::setRelDiff2L(double relDiff2L)
@@ -125,7 +125,7 @@ double HierarchyObject::getRelDiff2L() const
 /**
  * Sets the uncertainty of the expansion at a given loop level.
  * @param loops the integer value of the corresponding loops. Can be 1, 2 or 3.
- * @param uncertainty the expansion untertainty at the given loop order as a double.
+ * @param uncertainty the expansion uncertainty at the given loop order as a double.
  */
 void HierarchyObject::setDMhExpUncertainty(int loops, double uncertainty)
 {
@@ -215,7 +215,7 @@ double HierarchyObject::getDMh2(int loops) const
 
 /**
  * Sets the DR' -> MDR' shift
- * @param mdrShift the DR' -> MDR' shiftet matrix of the form M(MDR') - M(DR').
+ * @param mdrShift the DR' -> MDR' shifted matrix of the form M(MDR') - M(DR').
  */
 void HierarchyObject::setDMhDRbarPrimeToMDRbarPrimeShift(const Eigen::Matrix2d& mdrShift)
 {
@@ -243,7 +243,7 @@ Eigen::Matrix2d HierarchyObject::getDMhDRbarPrimeToH3mShift() const
 
 /**
  * Sets the MDR masses
- * @param mdrMasses a vector containting the MDR masses with the lightest particle at position 0.
+ * @param mdrMasses a vector containing the MDR masses with the lightest particle at position 0.
  */
 void HierarchyObject::setMDRMasses(const Eigen::Vector2d& mdrMasses)
 {
@@ -259,7 +259,7 @@ Eigen::Vector2d HierarchyObject::getMDRMasses() const
 }
 
 /**
- * Sets the mdrFlag to calculate the corretions in without MDR (0) or with MDR (1) shifts.
+ * Sets the mdrFlag to calculate the corrections in without MDR (0) or with MDR (1) shifts.
  * @param mdrFlag an int. (0) for H3m (DR')- and (1) for MDR-scheme.
  * @throws runtime_exception if the flag is neither 0 or 1 an exception is thrown.
  */
@@ -282,7 +282,7 @@ int HierarchyObject::getMDRFlag() const
 }
 
 /**
- * Sets the renormalization scheme accodring to the RenScheme enum
+ * Sets the renormalization scheme according to the RenScheme enum
  * @param renScheme an int according to the RenScheme enum.
  * @throws runtime_exception if the flag is not in {0,1,2,3} an exception is thrown
  */
@@ -351,7 +351,7 @@ void HierarchyObject::setDLambdaNonLog(double deltaLambda)
 }
 
 /**
- * @return 3-loop delta_lambda for the degenerated mass case with EFT logs
+ * @return 3-loop non-logarithmic part of delta_lambda
  */
 double HierarchyObject::getDLambdaNonLog() const
 {
@@ -398,7 +398,7 @@ double HierarchyObject::getDLambda(int loops) const
 /**
  * Sets the Delta_lambda at loops-loop
  * @param loops an integer, could be 0 (tree), ..., 3 (3L)
- * @param deltaLambda delta_lambda at tree-level
+ * @param deltaLambda delta_lambda at the given loop order
  */
 void HierarchyObject::setDLambda(int loops, double deltaLambda)
 {
@@ -495,7 +495,7 @@ void HierarchyObject::setDMh2FOAt(int loops, double deltaMh2)
 }
 
 /**
- * @return shift to convert delta_lambda from DR' to MS scheme. This shift has to be added to the 1L result
+ * @return shift to convert delta_lambda from DR' to MS scheme at the given loop order. This shift has to be added to delta_lambda at the same loop order
  * @param loops an integer, could be 0 (tree), 1 (1L), ..., 3 (3L)
  */
 double HierarchyObject::getDLambdaDRbarPrimeToMSbarShift(int loops) const

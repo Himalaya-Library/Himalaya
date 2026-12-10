@@ -47,7 +47,7 @@ struct Parameters {
    RM33 me2{RM33::Zero()};        ///< soft-breaking squared right-handed slepton mass parameters
    RM33 Au{RM33::Zero()};         ///< trilinear up type squark-Higgs coupling matrix
    RM33 Ad{RM33::Zero()};         ///< trilinear down type squark-Higgs coupling matrix
-   RM33 Ae{RM33::Zero()};         ///< trilinear electron type squark-Higgs coupling matrix
+   RM33 Ae{RM33::Zero()};         ///< trilinear electron type slepton-Higgs coupling matrix
    RM33 Yu{RM33::Zero()};         ///< up-type yukawa coupling matrix
    RM33 Yd{RM33::Zero()};         ///< down-type yukawa coupling matrix
    RM33 Ye{RM33::Zero()};         ///< electron-type yukawa coupling matrix
@@ -59,7 +59,7 @@ struct Parameters {
    double MW{NaN};                ///< W
    double MZ{NaN};                ///< Z
    double Mt{NaN};                ///< top-quark
-   double Mb{NaN};                ///< down-quark
+   double Mb{NaN};                ///< bottom quark
    double Mtau{NaN};              ///< tau lepton
    double MA{};                   ///< CP-odd Higgs
    V2 MSt{NaN, NaN};              ///< stops
@@ -76,7 +76,7 @@ struct Parameters {
 
    int massLimit3LThreshold{};    ///< an integer flag to set the mass limit
 
-   double calculateMsq2() const;  ///< calculates average squared squark mass of the first two generations and the sbottoms
+   double calculateMsq2() const;  ///< calculates the geometric mean of the squared squark masses of the first two generations and the sbottoms
    void validate(bool verbose);   ///< validates the parameter set
 };
 

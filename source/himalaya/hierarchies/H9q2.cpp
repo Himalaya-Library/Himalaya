@@ -21,9 +21,9 @@ namespace hierarchies {
  * @param beta a double which is the mixing angle beta
  * @param Dmst12 a double Mst1^2 - Mst2^2
  * @param Dmsqst1  a double Msq1^2 - Mst1^2
- * @param lmMt a double log((<renormalization scale> / Mt)^2)
- * @param lmMgl a double log((<renormalization scale> / Mgl)^2)
- * @param lmMst1 a double log((<renormalization scale> / Mst1)^2)
+ * @param lmMt a double log((renormalization scale / Mt)^2)
+ * @param lmMgl a double log((renormalization scale / Mgl)^2)
+ * @param lmMst1 a double log((renormalization scale / Mst1)^2)
  * @param Mgl a double gluino mass
  * @param Mt a double top/bottom quark mass
  * @param Mst1 a double stop 1 mass

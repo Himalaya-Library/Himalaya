@@ -444,7 +444,7 @@ ThresholdCalculator::ThresholdCalculator(
  * Returns a specific threshold correction
  * @param couplingOrder coupling order of threshold correction
  * @param scheme renormalization scheme. Choices are {DRbar'} only!
- * @param omitLogs an integer to omit all log mu terms
+ * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
  * @return a threshold correction for a given couplingOrder in a given scheme for a suitable mass limit
  */
 double ThresholdCalculator::getThresholdCorrection(
@@ -3159,7 +3159,7 @@ double ThresholdCalculator::getDeltaLambdaYtau2Yb4General(double mQ32, double mD
 //        at*as^n threshold corrections with limits and DR' -> MS shifts                //
 /**
  * Returns delta g3_as in the MSbar scheme for a given mass limit
- * @param omitLogs an intiger to omit all log mu terms
+ * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
  * @return delta g3_as in the MSbar scheme for a given mass limit
  */
 double ThresholdCalculator::getDeltaG3Alphas(int omitLogs) const
@@ -3204,7 +3204,7 @@ double ThresholdCalculator::getDeltaYtAlphasGeneral(double mQ32, double mU32, do
 /**
  * Returns delta yt_as in the MSbar scheme for a given mass limit
  * @param limit an integer key for a mass limit
- * @param omitLogs an integer key to omit all mu terms
+ * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
  * @return delta yt_as in the MSbar scheme for a given mass limit
  */
 double ThresholdCalculator::getDeltaYtAlphas(Limits limit, int omitLogs) const
@@ -3454,7 +3454,7 @@ double ThresholdCalculator::getDeltaYtAlphas2General(double mQ32, double mU32, d
 /**
   * Returns delta yt_as^2 in the MSbar scheme for a given mass limit
   * @param limit an integer key for a mass limit
-  * @param omitLogs an integer key to omit all mu terms
+  * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
   * @return delta yt_as^2 in the MSbar scheme for a given mass limit
   */
 double ThresholdCalculator::getDeltaYtAlphas2(Limits limit, int omitLogs) const
@@ -3752,7 +3752,7 @@ double ThresholdCalculator::getDeltaLambdaAlphatGeneral(double mQ32, double mU32
 /**
  * Returns delta lambda_at in the MSbar scheme for a given mass limit
  * @param limit an integer key for a mass limit
- * @param omitLogs an integer key to omit all mu terms
+ * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
  * @return delta lambda_at in the MSbar scheme for a given mass limit
  */
 double ThresholdCalculator::getDeltaLambdaAlphat(Limits limit, int omitLogs) const
@@ -3867,7 +3867,7 @@ double ThresholdCalculator::getDeltaLambdaAlphatAlphasGeneral(double mQ32, doubl
 /**
  * Returns delta lambda_atas in the MSbar scheme for a given mass limit
  * @param limit an integer key for a mass limit
- * @param omitLogs an integer key to omit all mu terms
+ * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
  * @return delta lambda_atas in the MSbar scheme for a given mass limit
  */
 double ThresholdCalculator::getDeltaLambdaAlphatAlphas(Limits limit, int omitLogs) const
@@ -4229,7 +4229,7 @@ double ThresholdCalculator::getDeltaLambdaAlphatAlphas2General(double mQ32, doub
 /**
  * Returns delta lambda_atas2 in the MSbar scheme for a given mass limit
  * @param limit an integer key for a mass limit
- * @param omitLogs an integer key to omit all mu terms
+ * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
  * @return delta lambda_atas2 in the MSbar scheme for a given mass limit
  */
 double ThresholdCalculator::getDeltaLambdaAlphatAlphas2(Limits limit, int omitLogs) const
@@ -4493,7 +4493,7 @@ double ThresholdCalculator::getDeltaLambdaAlphatAlphas2(Limits limit, int omitLo
 /**
  * Returns the shift needed to convert the 3L threshold correction of lambda to the MSbar scheme
  * @param xtOrder an integer key to omit the Xt contributions starting at xtOrder + 1
- * @param omitLogs an integer key to omit all log mu terms
+ * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
  * @param omitXtLogs an integer key to omit all Xt^4*Log[mu] and Xt^5*Log[mu] terms
  */
 double ThresholdCalculator::getDRbarPrimeToMSbarShift(int xtOrder, int omitLogs, int omitXtLogs) const
@@ -4855,8 +4855,8 @@ double ThresholdCalculator::getDRbarPrimeToMSbarXtTermsGeneral(double mQ32, doub
 /**
  * Returns the DRbarPrime to MSbar shift of delta lambda 3L at a given xtOrder
  * @param limit an integer key for a mass limit
- * @param xtOrder an integer key to omit the Xt contributions starting at xtOrder + 1
- * @param omitLogs an integer key to omit all log mu terms
+ * @param xtOrder an integer key to get a specific Xt order (4, 5 or 6)
+ * @param omitLogs factor multiplying the log(mu) terms (1 = include, 0 = omit)
  */
 double ThresholdCalculator::getDRbarPrimeToMSbarXtTerms(Limits limit, int xtOrder, int omitLogs) const
 {
