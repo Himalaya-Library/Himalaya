@@ -68,7 +68,7 @@ public:
    RM22 delta_mh2_2loop_mom_it_pert() const;
    /// Higgs 2-loop (and higher) contributions DR' from numerical momentum iteration
    RM22 delta_mh2_2loop_mom_it_num(double precision_goal = 1e-5, int max_iterations = 100) const;
-   /// enable/disable loop corrections
+   /// enable (1) or disable (0) loop corrections, throws std::invalid_argument for other flags
    void set_correction(CouplingOrders::CouplingOrders, int);
    /// customize diagonalization
    void set_diagonalization(Diagonalization);

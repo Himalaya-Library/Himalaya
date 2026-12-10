@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <stdexcept>
+#include <string>
 #include <tuple>
 
 /**
@@ -55,7 +57,13 @@ Parameters make_gaugeless(const Parameters& pars)
    return gl;
 }
 
-/// sets yb = ytau = 0
+/**
+ * Returns the parameter point in the 3rd generation approximation
+ * for O(at*as^n) corrections: All Yukawa couplings of the 1st and 2nd
+ * generation are set to zero, and yb and ytau are set to a negligible
+ * value (eps).  The bottom/tau and sbottom/stau masses and mixing
+ * angles are re-calculated accordingly.
+ */
 Parameters make_3rd_gen(const Parameters& pars)
 {
    const double eps = 1e-6;
@@ -664,10 +672,21 @@ RM22 MSSM_mass_eigenstates::get_mass_matrix_hh_gaugeless() const
    return gaugeless.get_mass_matrix_hh();
 }
 
+/**
+ * Enables or disables a correction of a given order
+ *
+ * @param order coupling order
+ * @param flag 1 to enable and 0 to disable the correction
+ * @throws std::invalid_argument if flag is neither 0 nor 1
+ * @throws std::out_of_range if order is not a valid coupling order
+ */
 void MSSM_mass_eigenstates::set_correction(CouplingOrders::CouplingOrders order, int flag)
 {
-   if (flag < 0 || flag > 1)
-      INFO_MSG("You can only enable (1) or disable (0) corrections!");
+   if (flag < 0 || flag > 1) {
+      throw std::invalid_argument(
+         "MSSM_mass_eigenstates: correction flag must be 0 (disable) or 1 (enable), but is "
+         + std::to_string(flag));
+   }
 
    orders.at(order) = flag;
 }

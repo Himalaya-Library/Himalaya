@@ -1,6 +1,7 @@
 #include "doctest.h"
 #include "himalaya/mh2_fo/MSSM_mass_eigenstates.hpp"
 #include <cmath>
+#include <stdexcept>
 #include <tuple>
 
 #define CHECK_CLOSE(a,b,eps) CHECK((a) == doctest::Approx(b).epsilon(eps))
@@ -167,4 +168,14 @@ TEST_CASE("test_2loop_small_yt")
          }
       }
    }
+}
+
+TEST_CASE("test_set_correction_invalid")
+{
+   mh2_fo::MSSM_mass_eigenstates me(make_point(2000, 10, 0.8, 0.3, 0.1));
+
+   CHECK_NOTHROW(me.set_correction(CouplingOrders::YT6, 0));
+   CHECK_NOTHROW(me.set_correction(CouplingOrders::YT6, 1));
+   CHECK_THROWS_AS(me.set_correction(CouplingOrders::YT6, 2), std::invalid_argument);
+   CHECK_THROWS_AS(me.set_correction(CouplingOrders::YT6, -1), std::invalid_argument);
 }
