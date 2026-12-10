@@ -27,7 +27,7 @@ public:
     * Constructor
     * @param p_ a HimalayaInterface struct
     * @param verbose a bool enable the output of the parameter validation. Enabled by default
-    * @param check a boolean which indicates if the threshold corrections should be tested
+    * @param check unused (kept for backwards compatibility)
     */
    ThresholdCalculator(const Parameters& p_, bool verbose = true, bool check = false);
    /**
@@ -68,6 +68,8 @@ public:
     */
    void setXtOrderOfDeltaLambdaAtAs2(int xtOrder);
 private:
+   /// getDRbarPrimeToMSbarXtTerms for general masses
+   double getDRbarPrimeToMSbarXtTermsGeneral(double, double, double, double, int, int) const;
    /**
     * Returns delta g3_as in the MSbar scheme for a given mass limit
     * @param omitLogs an integer key to omit all mu terms
@@ -81,6 +83,8 @@ private:
     * @return delta yt_as in the MSbar scheme for a given mass limit
     */
    double getDeltaYtAlphas(Limits limit, int omitLogs) const;
+   /// getDeltaYtAlphas for general masses
+   double getDeltaYtAlphasGeneral(double, double, double, int) const;
    /**
     * Returns delta yt_as^2 in the MSbar scheme for a given mass limit
     * @param limit an integer key for a mass limit
@@ -88,6 +92,8 @@ private:
     * @return delta yt_as^2 in the MSbar scheme for a given mass limit
     */
    double getDeltaYtAlphas2(Limits limit, int omitLogs) const;
+   /// getDeltaYtAlphas2 for general masses
+   double getDeltaYtAlphas2General(double, double, double, double, int) const;
    /**
     * Returns delta lambda_at in the MSbar scheme for a given mass limit
     * @param limit an integer key for a mass limit
@@ -95,6 +101,8 @@ private:
     * @return delta lambda_at in the MSbar scheme for a given mass limit
     */
    double getDeltaLambdaAlphat(Limits limit, int omitLogs) const;
+   /// getDeltaLambdaAlphat for general masses
+   double getDeltaLambdaAlphatGeneral(double, double, int) const;
    /**
     * Returns delta lambda_atas in the MSbar scheme for a given mass limit
     * @param limit an integer key for a mass limit
@@ -102,6 +110,8 @@ private:
     * @return delta lambda_atas in the MSbar scheme for a given mass limit
     */
    double getDeltaLambdaAlphatAlphas(Limits limit, int omitLogs) const;
+   /// getDeltaLambdaAlphatAlphas for general masses
+   double getDeltaLambdaAlphatAlphasGeneral(double, double, double, int) const;
    /**
     * Returns delta lambda_atas2 in the MSbar scheme for a given mass limit
     * @param limit an integer key for a mass limit
@@ -109,6 +119,8 @@ private:
     * @return delta lambda_atas2 in the MSbar scheme for a given mass limit
     */
    double getDeltaLambdaAlphatAlphas2(Limits limit, int omitLogs) const;
+   /// getDeltaLambdaAlphatAlphas2 for general masses
+   double getDeltaLambdaAlphatAlphas2General(double, double, double, double, int) const;
    /**
     * Returns delta_lambda_yb^2_g1^2
     * @param omitLogs an integer key to omit all mu terms
@@ -225,6 +237,8 @@ private:
     * @return delta_lambda_v_yt^2
     */
    double getDeltaVevYt2(Limits limit) const;
+   /// getDeltaVevYt2 for general masses
+   double getDeltaVevYt2General(double, double) const;
    /**
     * Returns delta_lambda_v_yb^2
     * @return delta_lambda_v_yb^2

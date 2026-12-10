@@ -722,3 +722,81 @@ TEST_CASE("test_threshold_corrections_near_degenerate_masses")
       CHECK_CLOSE(threshold(p, d.order), d.expected, eps(d.order));
    }
 }
+
+
+TEST_CASE("test_at_as_threshold_corrections_near_degenerate_masses")
+{
+   // The O(at*as^n) threshold corrections and the DR' -> MS-bar shift
+   // of the 3-loop correction to lambda at points close to degenerate
+   // masses (within the 1% windows, where the limits for degenerate
+   // masses were used before), compared to the expressions for
+   // general masses, evaluated with 250 digits.
+   using TCO = ThresholdCouplingOrders;
+
+   const TCO orders[] = {
+      TCO::YT_AS, TCO::YT_AS2, TCO::LAMBDA_AT, TCO::LAMBDA_AT_AS, TCO::LAMBDA_AT_AS2, TCO::VEV_YT2
+   };
+
+   // masses in units of MS, msq = soft mass of the 1st/2nd generation squarks
+   const struct {
+      double mQ3, mU3, m3, msq, xt;
+      double expected[7]; // orders[] and getDRbarPrimeToMSbarShift(3,1,1)
+   } data[] = {
+      {1  , 1.006, 1.6  , 1.3, 2    , {-1.100129251405954, 11.547041931575535, 31.97573000167872, 71.408745410635603, 1129.7479001390129, 0.99402511384024095, -4672.4085768784525}},
+      {1.4, 1    , 1.009, 1.3, -2.45, {4.2171335196848903, 81.714601058092668, 36.957368033069976, 56.840710336198526, 9275.1436435039213, 1.0362880566917996, -13081.369776894069}},
+      {1  , 1.4  , 0.995, 1.3, 2    , {-0.42058979981311784, 20.083296098359238, 29.881544060866155, -45.286947352737357, 2423.2079522632575, 0.69057096655846706, -4736.6964369803527}},
+      {1  , 1.009, 0.991, 1.5, 2    , {-1.3093153647904723, 7.4661104292148037, 31.963396510322127, 40.186343838239225, 234.21723623990599, 0.99105640961509245, -4461.0180538071691}},
+      {1  , 1.009, 0.991, 1  , 2    , {-1.3093153647904723, 8.0461656712310177, 31.963396510322127, 40.186343838239225, 55.874542258142945, 0.99105640961509245, -4169.8624025473009}},
+      {1  , 1.002, 0.998, 1  , -2.45, {4.5934675551991502, 76.533545559652481, 36.0238956168428, 95.801156487290612, 5757.5215450592532, 1.4976279469524563, -21166.233175546313}},
+      {1  , 1    , 1    , 1  , 2    , {-1.3333333466666666, 8.0554447699738194, 32.000000020000002, 42.666668266666662, 21.354588895648693, 1.000000005, -4220.479837012881}},
+   };
+
+   for (const auto& d: data) {
+      const double MS = 2000;
+      const double tb = 10;
+      const double beta = std::atan(tb);
+      const double v = 246.;
+      Parameters p;
+      p.scale = MS;
+      p.mu    = MS;
+      p.g1    = 0.46;
+      p.g2    = 0.64;
+      p.g3    = 1.0;
+      p.vu    = v*std::sin(beta);
+      p.vd    = v*std::cos(beta);
+      p.mq2   = std::pow(d.msq*MS, 2)*RM33::Identity();
+      p.md2   = p.mq2;
+      p.mu2   = p.mq2;
+      p.mq2(2,2) = std::pow(d.mQ3*MS, 2);
+      p.mu2(2,2) = std::pow(d.mU3*MS, 2);
+      p.ml2   = MS*MS*RM33::Identity();
+      p.me2   = p.ml2;
+      p.Au.setZero();
+      p.Ad.setZero();
+      p.Ae.setZero();
+      p.Au(2,2) = d.xt*MS + p.mu/tb;
+      p.Yu.setZero();
+      p.Yd.setZero();
+      p.Ye.setZero();
+      p.Yu(2,2) = 0.85;
+      p.Yd(2,2) = 0.1;
+      p.Ye(2,2) = 0.05;
+      p.M1    = MS;
+      p.M2    = MS;
+      p.MG    = d.m3*MS;
+      p.MA    = MS;
+      p.validate(false);
+
+      const ThresholdCalculator tc(p, false);
+
+      for (int i = 0; i < 6; ++i) {
+         INFO("order = " << static_cast<int>(orders[i]) << ", (mQ3,mU3,m3,msq)/MS = ("
+              << d.mQ3 << "," << d.mU3 << "," << d.m3 << "," << d.msq << "), Xt/MS = " << d.xt);
+         CHECK_CLOSE(tc.getThresholdCorrection(orders[i], RenSchemes::DRBARPRIME, 1), d.expected[i], 1e-5);
+      }
+
+      INFO("DR' -> MS-bar shift, (mQ3,mU3,m3,msq)/MS = ("
+           << d.mQ3 << "," << d.mU3 << "," << d.m3 << "," << d.msq << "), Xt/MS = " << d.xt);
+      CHECK_CLOSE(tc.getDRbarPrimeToMSbarShift(3, 1, 1), d.expected[6], 1e-5);
+   }
+}

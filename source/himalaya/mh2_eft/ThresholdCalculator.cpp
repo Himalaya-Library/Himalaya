@@ -13,7 +13,6 @@
 #include "himalaya/misc/Logger.hpp"
 #include "himalaya/misc/Numerics.hpp"
 #include "himalaya/misc/Powers.hpp"
-#include "himalaya/misc/RAII.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -34,27 +33,12 @@ namespace mh2_eft {
 namespace {
 
 /**
- * Checks if the difference of the shifted general mass case result to
- * the exact limit result is smaller than the difference of the
- * general mass case result to the limit, which should indicate a
- * non-divergence of the general mass case.
- *
- * @param exact general mass case for exact parameter values
- * @param shifted general mass case with slightly shifted masses
- * @param limit the limit that is close to the parameter point
- *
- * @return true if shifted general mass case is numerically stable
+ * Relative distance between squared masses (mQ3^2, mU3^2, m3^2),
+ * below which the O(at*as^n) threshold corrections for general masses
+ * are replaced by their limits (see eval_regularized).  (The
+ * expressions are regular for msq^2 equal to one of these masses.)
  */
-bool isGeneralStable(double exact, double shifted, double limit) noexcept
-{
-   // checks if the threshold correction in the general mass case is
-   // finite and smaller than 1
-   if (!std::isfinite(exact) || !std::isfinite(shifted)
-       || (std::abs(exact) > 1. && std::abs(shifted) > 1.))
-      return false;
-
-   return std::abs(shifted - limit) < std::abs(exact - limit);
-}
+constexpr double tol_at_as = 5e-2;
 
 double deltaxyz(double x, double y, double z) noexcept
 {
@@ -425,72 +409,13 @@ using namespace threshold_loop_functions;
  * Constructor
  * @param p_ a HimalayaInterface struct
  * @param verbose a bool enable the output of the parameter validation. Enabled by default
- * @param check a boolean which indicates if the threshold corrections should be tested
+ * @param check unused (kept for backwards compatibility)
  */
 ThresholdCalculator::ThresholdCalculator(
-   const Parameters& p_, bool verbose, bool check)
+   const Parameters& p_, bool verbose, bool /* check */)
    : p(p_), msq2(p.calculateMsq2())
 {
    p.validate(verbose);
-
-   if (!check) {
-      // Set mass limit for threshold corrections
-      const double mQ3 = std::sqrt(p.mq2(2,2));
-      const double mU3 = std::sqrt(p.mu2(2,2));
-      const double m3 = p.MG;
-      const double eps = mQ3*0.01;
-      const double eps2 = mU3*0.01;
-      const double v = calcV();
-      const double pref = twoLoop*sqrt2*p.Mt*pow4(p.g3)/v;
-
-      const double shifted_mU32 = pow2(mQ3 + std::abs(mU3 - mQ3)/2);
-      const double shifted_msq2 = pow2(mQ3 + std::abs(std::sqrt(msq2) - mQ3)/2);
-      const double shifted_m3   = mQ3 + std::abs(m3 - mQ3)/2;
-
-      if (std::abs(mQ3 - mU3) < eps && std::abs(mU3 - m3) < eps &&
-          std::abs(m3 - std::sqrt(msq2)) < eps) {
-         const double lim = pref * getDeltaYtAlphas2(Limits::DEGENERATE, 1);
-         const double exact = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         const Temporarily_set<double> tmp_set_mU32(p.mu2(2,2), shifted_mU32);
-         const Temporarily_set<double> tmp_set_m3(p.MG, shifted_m3);
-         const Temporarily_set<double> tmp_set_msq2(msq2, shifted_msq2);
-         const double exactShifted = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         if (!isGeneralStable(exact, exactShifted, lim))
-            p.massLimit3LThreshold = static_cast<int>(Limits::DEGENERATE);
-      } else if (std::abs(mQ3 - mU3) < eps && std::abs(mU3 - m3) < eps) {
-         const double lim = pref*getDeltaYtAlphas2(Limits::MQ3_EQ_MU3_EQ_M3, 1);
-         const double exact = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         const Temporarily_set<double> tmp_set_mU32(p.mu2(2,2), shifted_mU32);
-         const Temporarily_set<double> tmp_set_m3(p.MG, shifted_m3);
-         const double exactShifted = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         if (!isGeneralStable(exact, exactShifted, lim))
-            p.massLimit3LThreshold = static_cast<int>(Limits::MQ3_EQ_MU3_EQ_M3);
-      } else if (std::abs(mQ3 - mU3) < eps) {
-         const double lim = pref*getDeltaYtAlphas2(Limits::MQ3_EQ_MU3, 1);
-         const double exact = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         const Temporarily_set<double> tmp_set_mU32(p.mu2(2,2), shifted_mU32);
-         const Temporarily_set<double> tmp_set_m3(p.MG, shifted_m3);
-         const double exactShifted = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         if (!isGeneralStable(exact, exactShifted, lim))
-            p.massLimit3LThreshold = static_cast<int>(Limits::MQ3_EQ_MU3);
-      } else if (std::abs(mQ3 - m3) < eps) {
-         const double lim = pref*getDeltaYtAlphas2(Limits::MQ3_EQ_M3, 1);
-         const double exact = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         const Temporarily_set<double> tmp_set_mU32(p.mu2(2,2), shifted_mU32);
-         const Temporarily_set<double> tmp_set_m3(p.MG, shifted_m3);
-         const double exactShifted = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         if (!isGeneralStable(exact, exactShifted, lim))
-            p.massLimit3LThreshold = static_cast<int>(Limits::MQ3_EQ_M3);
-      } else if (std::abs(mU3 - m3) < eps2) {
-         const double lim = pref*getDeltaYtAlphas2(Limits::MU3_EQ_M3, 1);
-         const double exact = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         const Temporarily_set<double> tmp_set_mU32(p.mu2(2,2), shifted_mU32);
-         const Temporarily_set<double> tmp_set_m3(p.MG, shifted_m3);
-         const double exactShifted = pref*getDeltaYtAlphas2(Limits::GENERAL, 1);
-         if (!isGeneralStable(exact, exactShifted, lim))
-            p.massLimit3LThreshold = static_cast<int>(Limits::MU3_EQ_M3);
-      }
-   }
 }
 
 /**
@@ -1108,18 +1033,32 @@ double ThresholdCalculator::getDeltaYtYb(int omitLogs) const
         p.mu*mU3*pow2(sbeta));
 }
 
+/**
+ * getDeltaVevYt2 for general masses (expression for Limits::GENERAL)
+ */
+double ThresholdCalculator::getDeltaVevYt2General(double mQ32, double mU32) const
+{
+   const double Xt2 = pow2(calcXt());
+
+   return (3*Xt2*(-2*mQ32*mU32*std::log(mQ32/mU32) + pow2(mQ32) - pow2(mU32)))/(4.*pow3(
+      mQ32 - mU32));
+}
+
 double ThresholdCalculator::getDeltaVevYt2(Limits limit) const
 {
    const double Xt2 = pow2(calcXt());
    const double mQ32 = p.mq2(2,2);
-   const double mU32 = p.mu2(2,2);
 
    if (limit == Limits::MQ3_EQ_M3 || limit == Limits::MU3_EQ_M3) limit = Limits::GENERAL;
 
    switch (limit) {
       case Limits::GENERAL:
-         return (3*Xt2*(-2*mQ32*mU32*std::log(mQ32/mU32) + pow2(mQ32) - pow2(mU32)))/(4.*pow3(
-            mQ32 - mU32));
+         return eval_regularized(
+            [&] (const std::array<double,2>& m2) {
+               return getDeltaVevYt2General(m2[0], m2[1]);
+            },
+            std::array<double,2>{p.mq2(2,2), p.mu2(2,2)},
+            std::array<Triple,0>{}, tol_at_as);
       default:
          return Xt2/(4.*mQ32);
    }
@@ -3217,6 +3156,30 @@ double ThresholdCalculator::getDeltaG3Alphas(int omitLogs) const
 }
 
 /**
+ * getDeltaYtAlphas for general masses (expression for Limits::GENERAL)
+ */
+double ThresholdCalculator::getDeltaYtAlphasGeneral(double mQ32, double mU32, double m32, int omitLogs) const
+{
+   using std::log;
+
+   const double Mst12 = pow2(p.MSt(0));
+   const double MR2 = pow2(p.scale);
+   const double m3 = std::sqrt(m32);
+   const double mU3 = std::sqrt(mU32);
+   const double mQ3 = std::sqrt(mQ32);
+   const double Xt = calcXt();
+   const double lmQ3MR = omitLogs * log(Mst12 / MR2) + log(mQ32 / Mst12);
+
+   return (2*(-2*lmQ3MR + (mQ32*mU32)/((-m32 + mQ32)*(m32 - mU32)) + pow4(m3)/((m32
+     - mQ32)*(m32 - mU32)) - (mU32*log(mU32/pow2(mQ3))*(2*m32*(mQ32 - mU32)
+     - mQ32*mU32 - 4*m3*mU32*Xt + 4*Xt*pow3(m3) + pow4(mU3)))/((-mQ32 +
+     mU32)*pow2(m32 - mU32)) - (log(m32/pow2(mQ3))*pow3(m3)*(-4*mQ32*mU32*Xt
+     + 4*m32*(mQ32 + mU32)*Xt - 2*(mQ32 + mU32)*pow3(m3) - 4*Xt*pow4(m3) +
+     m3*(pow4(mQ3) + pow4(mU3)) + 2*pow5(m3)))/(pow2(m32 - mQ32)*pow2(m32 -
+     mU32))))/3.;
+}
+
+/**
  * Returns delta yt_as in the MSbar scheme for a given mass limit
  * @param limit an integer key for a mass limit
  * @param omitLogs an integer key to omit all mu terms
@@ -3241,15 +3204,13 @@ double ThresholdCalculator::getDeltaYtAlphas(Limits limit, int omitLogs) const
       limit = Limits::MQ3_EQ_MU3_EQ_M3;
 
    switch (limit) {
-      case Limits::GENERAL:{
-         return (2*(-2*lmQ3MR + (mQ32*mU32)/((-m32 + mQ32)*(m32 - mU32)) + pow4(m3)/((m32
-        - mQ32)*(m32 - mU32)) - (mU32*log(mU32/pow2(mQ3))*(2*m32*(mQ32 - mU32)
-        - mQ32*mU32 - 4*m3*mU32*Xt + 4*Xt*pow3(m3) + pow4(mU3)))/((-mQ32 +
-        mU32)*pow2(m32 - mU32)) - (log(m32/pow2(mQ3))*pow3(m3)*(-4*mQ32*mU32*Xt
-        + 4*m32*(mQ32 + mU32)*Xt - 2*(mQ32 + mU32)*pow3(m3) - 4*Xt*pow4(m3) +
-        m3*(pow4(mQ3) + pow4(mU3)) + 2*pow5(m3)))/(pow2(m32 - mQ32)*pow2(m32 -
-        mU32))))/3.;
-      }
+      case Limits::GENERAL:
+         return eval_regularized(
+            [&] (const std::array<double,3>& m2) {
+               return getDeltaYtAlphasGeneral(m2[0], m2[1], m2[2], omitLogs);
+            },
+            std::array<double,3>{p.mq2(2,2), p.mu2(2,2), pow2(p.MG)},
+            std::array<Triple,0>{}, tol_at_as);
       case Limits::MQ3_EQ_MU3:{
          return (-2*((m32 - mQ32)*((-1 + 2*lmQ3MR)*m32 - (1 + 2*lmQ3MR)*mQ32 + 4*m3*Xt) +
         2*(m3 - 2*Xt)*log(m32/pow2(mQ3))*pow3(m3)))/(3.*pow2(m32 - mQ32));
@@ -3271,6 +3232,201 @@ double ThresholdCalculator::getDeltaYtAlphas(Limits limit, int omitLogs) const
    };
 
    throw std::runtime_error("Mass limit not included!");
+}
+
+/**
+ * getDeltaYtAlphas2 for general masses (expression for Limits::GENERAL)
+ */
+double ThresholdCalculator::getDeltaYtAlphas2General(double mQ32, double mU32, double m32, double mSq2, int omitLogs) const
+{
+   using std::log;
+   using himalaya::dilog;
+
+   const double Mst12 = pow2(p.MSt(0));
+   const double MR2 = pow2(p.scale);
+   const double m3 = std::sqrt(m32);
+   const double mU3 = std::sqrt(mU32);
+   const double mQ3 = std::sqrt(mQ32);
+   const double msq = std::sqrt(mSq2);
+   const double Xt = calcXt();
+   const double lmQ3MR = omitLogs * std::log(Mst12 / MR2) + std::log(mQ32 / Mst12);
+
+   const double logmqQ3 = std::log(mSq2/mQ32);
+   const double logU3Q3 = std::log(mU32/mQ32);
+   const double logm3Q3 = std::log(m32/mQ32);
+
+   return (4*pow2(lmQ3MR) - 60*pow2(logmqQ3) - (16*Xt*(-3*m3*(mQ32 + 10*mSq2
+     + mU32) + 14*pow3(m3)))/((m32 - mQ32)*(m32 - mU32)) + (60*(mQ32 - mSq2)
+     *dilog(1 - mSq2/mQ32)*(-3*m32*(mQ32 - mSq2) + mQ32*(mQ32 + mSq2) + (8*
+     m3*(m32 - mQ32)*(mQ32 - mSq2)*Xt)/(mQ32 - mU32) - 2*pow4(m3)))/pow3(m32
+     - mQ32) + (60*(mSq2 - mU32)*dilog(1 - mSq2/mU32)*(-3*m32*(mSq2 - mU32)
+     - mU32*(mSq2 + mU32) + (8*m3*(m32 - mU32)*(mSq2 - mU32)*Xt)/(-mQ32 +
+     mU32) + 2*pow4(m3)))/pow3(m32 - mU32) + 60*(m32 - mSq2)*dilog(1 - mSq2/
+     m32)*(1/(-m32 + mQ32) + 1/(-m32 + mU32) + (3*mU32)/pow2(m32 - mU32) - (
+     8*m3*(mQ32*(mSq2 - 2*mU32) + mSq2*mU32 + m32*(mQ32 - 2*mSq2 + mU32))*
+     Xt)/(pow2(m32 - mQ32)*pow2(m32 - mU32)) + (mQ32*(-3*m32 + 3*mQ32 + 4*
+     mSq2))/pow3(-m32 + mQ32) - mSq2*(3*(1/pow2(m32 - mQ32) + 1/pow2(m32 -
+     mU32)) + (4*mU32)/pow3(m32 - mU32)) + (4*pow4(mQ3))/pow3(m32 - mQ32) +
+     (4*pow4(mU3))/pow3(m32 - mU32)) - (20*logmqQ3*(-24*m3*mQ32*mSq2*
+     mU32*Xt + 24*mSq2*(mQ32 + mU32)*Xt*pow3(m3) + 3*mQ32*mSq2*pow4(mU3) +
+     pow4(mQ3)*(3*mSq2*mU32 + 10*pow4(mU3)) + pow4(m3)*(-15*mSq2*mU32 +
+     mQ32*(-15*mSq2 + 44*mU32) + 11*pow4(mQ3) + 11*pow4(mU3)) + 3*m32*((3*
+     mSq2 - 7*mU32)*pow4(mQ3) + 3*mSq2*pow4(mU3) - mQ32*(4*mSq2*mU32 + 7*
+     pow4(mU3))) - 24*mSq2*Xt*pow5(m3) + (-23*mQ32 + 18*mSq2 - 23*mU32)*
+     pow6(m3) + 12*pow8(m3)))/(pow2(m32 - mQ32)*pow2(m32 - mU32)) + (-(mQ32*
+     mU32*(6*mU32*(10*mSq2 + mU32) + mQ32*(60*mSq2 + 169*mU32) + 6*pow4(mQ3)
+     )) + pow4(m3)*(4*mQ32*(75*mSq2 - 28*mU32) + 300*mSq2*mU32 + 93*pow4(
+     mQ3) + 93*pow4(mU3)) - 6*(47*mQ32 + 60*mSq2 + 47*mU32)*pow6(m3) - 2*
+     m32*(2*(45*mSq2 - 52*mU32)*pow4(mQ3) + 9*(10*mSq2 + mU32)*pow4(mU3) -
+     8*mQ32*(15*mSq2*mU32 + 13*pow4(mU3)) + 9*pow6(mQ3)) + 291*pow8(m3))/(
+     pow2(m32 - mQ32)*pow2(m32 - mU32)) - (2*(mQ32 - mU32)*dilog(1 - mU32/
+     mQ32)*(-8*m3*mQ32*mU32*Xt*(-(mQ32*mU32) + 3*pow4(mQ3) + 3*pow4(mU3)) -
+     16*Xt*(7*mQ32*mU32 + 4*pow4(mQ3) + 4*pow4(mU3))*pow5(m3) + (-76*mQ32*
+     mU32 + 34*pow4(mQ3) + 34*pow4(mU3))*pow6(m3) + 7*pow4(mU3)*pow6(mQ3) +
+     pow4(m3)*(65*mU32*pow4(mQ3) + 65*mQ32*pow4(mU3) - 29*pow6(mQ3) - 29*
+     pow6(mU3)) + 7*pow4(mQ3)*pow6(mU3) + 8*Xt*pow3(m3)*(7*mU32*pow4(mQ3) +
+     7*mQ32*pow4(mU3) + 3*pow6(mQ3) + 3*pow6(mU3)) + 80*(mQ32 + mU32)*Xt*
+     pow7(m3) - 14*(mQ32 + mU32)*pow8(m3) + 3*mU32*pow8(mQ3) + 3*mQ32*pow8(
+     mU3) + m32*(-34*pow4(mQ3)*pow4(mU3) - 26*mU32*pow6(mQ3) - 26*mQ32*pow6(
+     mU3) + 9*pow8(mQ3) + 9*pow8(mU3)) - 40*Xt*pow9(m3) + 12*power10(m3)))/(
+     pow3(m32 - mQ32)*pow3(m32 - mU32)) + (pow2(logU3Q3)*((128*m32*
+     pow2(m32 - mU32)*pow2(Xt)*pow4(mU3))/pow2(mQ32 - mU32) + Xt*((8*m3*(
+     mQ32 - mU32)*pow2(m32 - mU32)*(-(mQ32*mU32) - 5*m32*(mQ32 + mU32) + 5*
+     pow4(m3) + 3*pow4(mQ3) + 3*pow4(mU3)))/pow2(m32 - mQ32) - (8*(m32 -
+     mU32)*((69*mQ32*mU32 + pow4(mQ3) - 86*pow4(mU3))*pow5(m3) + m3*mU32*(
+     10*mU32*pow4(mQ3) + 30*mU32*pow4(msq) - 60*mSq2*pow4(mU3) + mQ32*(60*
+     mSq2*mU32 - 30*pow4(msq) + 4*pow4(mU3)) - 3*pow6(mQ3) - 27*pow6(mU3)) +
+     pow3(m3)*(-11*mU32*pow4(mQ3) - 30*mU32*pow4(msq) + mQ32*(-60*mSq2*mU32
+     + 30*pow4(msq) - 59*pow4(mU3)) + 60*mSq2*pow4(mU3) + 3*pow6(mQ3) + 99*
+     pow6(mU3)) - 18*(mQ32 - mU32)*pow7(m3)))/pow2(mQ32 - mU32)) + ((mQ32 -
+     mU32)*pow4(mU3)*(4*mQ32*mU32 + 3*pow4(mQ3) + 30*pow4(msq) + 21*pow4(
+     mU3)) + 2*(mQ32*(30*mSq2 - 34*mU32) - 30*mSq2*mU32 + pow4(mQ3) - 351*
+     pow4(mU3))*pow6(m3) - 2*m32*mU32*(18*mU32*pow4(mQ3) + 6*mU32*(-15*mSq2*
+     mU32 + 5*pow4(msq) + 4*pow4(mU3)) + mQ32*(90*mSq2*mU32 - 30*pow4(msq) +
+     25*pow4(mU3)) - 3*pow6(mQ3)) + pow4(m3)*(33*mU32*pow4(mQ3) + 90*mU32*
+     pow4(msq) - 120*mSq2*pow4(mU3) + mQ32*(120*mSq2*mU32 - 90*pow4(msq) +
+     141*pow4(mU3)) - 9*pow6(mQ3) + 347*pow6(mU3)) + (-44*mQ32 + 556*mU32)*
+     pow8(m3) - 128*power10(m3))/(mQ32 - mU32) + ((m32 - mU32)*(-mQ32 +
+     mU32)*((-76*mQ32*mU32 + 34*pow4(mQ3) + 34*pow4(mU3))*pow6(m3) + 7*pow4(
+     mU3)*pow6(mQ3) + pow4(m3)*(65*mU32*pow4(mQ3) + 65*mQ32*pow4(mU3) - 29*
+     pow6(mQ3) - 29*pow6(mU3)) + 7*pow4(mQ3)*pow6(mU3) - 14*(mQ32 + mU32)*
+     pow8(m3) + 3*mU32*pow8(mQ3) + 3*mQ32*pow8(mU3) + m32*(-34*pow4(mQ3)*
+     pow4(mU3) - 26*mU32*pow6(mQ3) - 26*mQ32*pow6(mU3) + 9*pow8(mQ3) + 9*
+     pow8(mU3)) + 12*power10(m3)))/pow3(m32 - mQ32)))/pow4(m32 - mU32) + (2*
+     logU3Q3*(10*logmqQ3*(-2*(3*mSq2 + mU32)*pow4(m3) + 3*
+     mU32*pow4(msq) + (4*m3*(m32 - mU32)*Xt*(m32*mU32 + 12*mSq2*mU32 - 6*
+     pow4(msq) - pow4(mU3)))/(-mQ32 + mU32) + 3*m32*(-6*mSq2*mU32 + 3*pow4(
+     msq) + pow4(mU3)) - pow6(mU3)) + (8*(m32 - mU32)*Xt*(-(mU32*(53*mQ32 +
+     30*mSq2 + 61*mU32)*pow3(m3)) + m3*mU32*(mQ32*(30*mSq2 + 53*mU32) + 3*
+     pow4(mQ3) + 3*pow4(mU3)) + (-16*mQ32 + 55*mU32)*pow5(m3) + 16*pow7(m3))
+     )/((m32 - mQ32)*(mQ32 - mU32)) + (-(mQ32*(mQ32 - mU32)*(2*mQ32*(15*mSq2
+     - 64*mU32) + 3*pow4(mQ3) - 3*pow4(mU3))*pow4(mU3)) + mU32*pow4(m3)*(6*(
+     30*mSq2 + 157*mU32)*pow4(mQ3) - 5*mQ32*(42*mSq2*mU32 - 5*pow4(mU3)) +
+     30*mSq2*pow4(mU3) + 163*pow6(mQ3) - 106*pow6(mU3)) + pow6(m3)*(-622*
+     mU32*pow4(mQ3) - 5*mQ32*(18*mSq2*mU32 + 197*pow4(mU3)) + 53*pow6(mQ3) +
+     18*(5*mSq2*pow4(mU3) + pow6(mU3))) + (764*mQ32*mU32 - 105*pow4(mQ3) +
+     365*pow4(mU3))*pow8(m3) - m32*mU32*(-6*pow4(mQ3)*(25*mSq2*mU32 - 41*
+     pow4(mU3)) + (90*mSq2 + 271*mU32)*pow6(mQ3) + 3*mQ32*(20*mSq2*pow4(mU3)
+     - 93*pow6(mU3)) + 9*pow8(mQ3) + 9*pow8(mU3)) + 4*(13*mQ32 - 77*mU32)*
+     power10(m3))/((mQ32 - mU32)*pow2(m32 - mQ32))))/pow3(m32 - mU32) - 4*
+     lmQ3MR*(20*logmqQ3 + (8*Xt*pow3(m3))/((m32 - mQ32)*(m32 - mU32))
+     - (logU3Q3*(8*mU32*(mQ32 + 15*mU32)*pow4(m3) - 200*Xt*pow3(m3)*
+     pow4(mU3) + (34*mQ32 - 98*mU32)*pow6(m3) + 23*(mQ32 - mU32)*pow6(mU3) +
+     136*m3*Xt*pow6(mU3) + m32*(-69*mQ32*pow4(mU3) + 5*pow6(mU3)) + 64*Xt*
+     pow7(m3)))/((-mQ32 + mU32)*pow3(m32 - mU32)) + (-463*m32*mQ32*mU32*(
+     mQ32 + mU32) + 202*pow4(mQ3)*pow4(mU3) + pow4(m3)*(1044*mQ32*mU32 +
+     257*pow4(mQ3) + 257*pow4(mU3)) - 573*(mQ32 + mU32)*pow6(m3) + 312*pow8(
+     m3))/(pow2(m32 - mQ32)*pow2(m32 - mU32)) - (logm3Q3*(-192*Xt*
+     pow11(m3) + 154*pow12(m3) + 72*m32*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3) -
+     208*Xt*pow3(m3)*pow4(mQ3)*pow4(mU3) + 408*mQ32*mU32*(mQ32 + mU32)*Xt*
+     pow5(m3) - 24*pow6(mQ3)*pow6(mU3) - pow6(m3)*(95*mU32*pow4(mQ3) + 95*
+     mQ32*pow4(mU3) + 33*pow6(mQ3) + 33*pow6(mU3)) - pow4(m3)*(152*pow4(mQ3)
+     *pow4(mU3) + 11*mU32*pow6(mQ3) + 11*mQ32*pow6(mU3)) - 200*Xt*(4*mQ32*
+     mU32 + pow4(mQ3) + pow4(mU3))*pow7(m3) + (406*mQ32*mU32 + 163*pow4(mQ3)
+     + 163*pow4(mU3))*pow8(m3) + 392*(mQ32 + mU32)*Xt*pow9(m3) - 288*(mQ32 +
+     mU32)*power10(m3)))/(pow3(m32 - mQ32)*pow3(m32 - mU32))) + 2*pow2(logm3Q3)*
+     (-15*(m32 - mSq2)*(1/(m32 - mQ32) + 1/(m32 - mU32) - (3*
+     mU32)/pow2(m32 - mU32) + (mQ32*(-3*m32 + 3*mQ32 + 4*mSq2))/pow3(m32 -
+     mQ32) + mSq2*(3*(1/pow2(m32 - mQ32) + 1/pow2(m32 - mU32)) + (4*mU32)/
+     pow3(m32 - mU32)) + (4*pow4(mQ3))/pow3(-m32 + mQ32) + (4*pow4(mU3))/
+     pow3(-m32 + mU32)) + (64*pow2(Xt)*pow6(m3))/(pow2(m32 - mQ32)*pow2(m32
+     - mU32)) + (8*m3*Xt*(-15*(m32 - mQ32)*(m32 - mSq2)*(m32 - mU32)*(mQ32*(
+     mSq2 - 2*mU32) + mSq2*mU32 + m32*(mQ32 - 2*mSq2 + mU32)) - m32*(-142*
+     m32*mQ32*mU32*(mQ32 + mU32) + 87*pow4(mQ3)*pow4(mU3) + pow4(m3)*(220*
+     mQ32*mU32 + 57*pow4(mQ3) + 57*pow4(mU3)) - 82*(mQ32 + mU32)*pow6(m3) +
+     27*pow8(m3))))/(pow3(m32 - mQ32)*pow3(m32 - mU32)) + (-878*(mQ32 +
+     mU32)*pow14(m3) + 262*pow16(m3) - pow4(m3)*pow4(mQ3)*pow4(mU3)*(452*
+     mQ32*mU32 + pow4(mQ3) + pow4(mU3)) + pow12(m3)*(2972*mQ32*mU32 + 885*
+     pow4(mQ3) + 885*pow4(mU3)) + 144*m32*(mQ32 + mU32)*pow6(mQ3)*pow6(mU3)
+     - 36*pow8(mQ3)*pow8(mU3) + pow8(m3)*(2404*pow4(mQ3)*pow4(mU3) + 1004*
+     mU32*pow6(mQ3) + 1004*mQ32*pow6(mU3) + 49*pow8(mQ3) + 49*pow8(mU3)) -
+     2*pow6(m3)*(184*pow4(mU3)*pow6(mQ3) + 184*pow4(mQ3)*pow6(mU3) + 79*
+     mU32*pow8(mQ3) + 79*mQ32*pow8(mU3)) - 4*(733*mU32*pow4(mQ3) + 733*mQ32*
+     pow4(mU3) + 80*pow6(mQ3) + 80*pow6(mU3))*power10(m3))/(pow4(m32 - mQ32)
+     *pow4(m32 - mU32))) + (2*dilog(1 - m32/mQ32)*(-8*m3*(m32 - mU32)*Xt*(
+     m32*(mQ32 - 37*mU32) - 7*mQ32*mU32 + 18*pow4(m3) + 3*pow4(mQ3) + 22*
+     pow4(mU3)) + (128*pow12(m3) - mU32*pow4(mQ3)*(mU32*pow4(mQ3) + 19*mQ32*
+     pow4(mU3) + 3*pow6(mQ3) - 23*pow6(mU3)) + pow6(m3)*(-251*mU32*pow4(mQ3)
+     - 1025*mQ32*pow4(mU3) + 9*pow6(mQ3) - 13*pow6(mU3)) + (902*mQ32*mU32 +
+     98*pow4(mQ3) + 280*pow4(mU3))*pow8(m3) + pow4(m3)*(417*pow4(mQ3)*pow4(
+     mU3) - 151*mU32*pow6(mQ3) + 391*mQ32*pow6(mU3) + 20*pow8(mQ3) - 37*
+     pow8(mU3)) - 2*(147*mQ32 + 173*mU32)*power10(m3) + m32*(41*pow4(mU3)*
+     pow6(mQ3) - 167*pow4(mQ3)*pow6(mU3) + 41*mU32*pow8(mQ3) - 34*mQ32*pow8(
+     mU3) - 9*power10(mQ3)))/pow2(m32 - mQ32)))/((mQ32 - mU32)*pow3(m32 -
+     mU32)) + (2*dilog(1 - m32/mU32)*(8*m3*(m32 - mQ32)*Xt*(-7*mQ32*mU32 +
+     m32*(-37*mQ32 + mU32) + 18*pow4(m3) + 22*pow4(mQ3) + 3*pow4(mU3)) + (-
+     128*pow12(m3) + pow6(m3)*(1025*mU32*pow4(mQ3) + 251*mQ32*pow4(mU3) +
+     13*pow6(mQ3) - 9*pow6(mU3)) + 19*pow6(mQ3)*pow6(mU3) - 2*(451*mQ32*mU32
+     + 140*pow4(mQ3) + 49*pow4(mU3))*pow8(m3) - 23*pow4(mU3)*pow8(mQ3) +
+     pow4(m3)*(-417*pow4(mQ3)*pow4(mU3) - 391*mU32*pow6(mQ3) + 151*mQ32*
+     pow6(mU3) + 37*pow8(mQ3) - 20*pow8(mU3)) + pow4(mQ3)*pow8(mU3) + m32*
+     mU32*(-41*pow4(mQ3)*pow4(mU3) + 167*mU32*pow6(mQ3) - 41*mQ32*pow6(mU3)
+     + 34*pow8(mQ3) + 9*pow8(mU3)) + (346*mQ32 + 294*mU32)*power10(m3) + 3*
+     mQ32*power10(mU3))/pow2(m32 - mU32)))/((mQ32 - mU32)*pow3(m32 - mQ32))
+     + (2*logm3Q3*(8*(m32 - mQ32)*Xt*pow2(m32 - mU32)*pow3(m3)*(3*
+     mU32*(10*mSq2 + mU32) - 15*m32*(5*mQ32 + 4*mSq2 + 5*mU32) + mQ32*(30*
+     mSq2 + 59*mU32) + 85*pow4(m3) + 3*pow4(mQ3)) - (m32 - mU32)*(864*pow12(
+     m3) + 48*pow6(mQ3)*pow6(mU3) + 3*m32*mQ32*mU32*(5*(2*mSq2 - 23*mU32)*
+     pow4(mQ3) - 115*mQ32*pow4(mU3) + 10*mSq2*pow4(mU3) + pow6(mQ3) + pow6(
+     mU3)) - 9*pow6(m3)*((30*mSq2 + 317*mU32)*pow4(mQ3) + 30*mSq2*pow4(mU3)
+     + mQ32*(-20*mSq2*mU32 + 317*pow4(mU3)) + 39*pow6(mQ3) + 39*pow6(mU3)) +
+     4*(60*mSq2*mU32 + 2*mQ32*(30*mSq2 + 511*mU32) + 365*pow4(mQ3) + 365*
+     pow4(mU3))*pow8(m3) + pow4(m3)*(pow4(mQ3)*(-90*mSq2*mU32 + 1894*pow4(
+     mU3)) + (90*mSq2 + 572*mU32)*pow6(mQ3) + 9*(10*mSq2 + mU32)*pow6(mU3) +
+     mQ32*(-90*mSq2*pow4(mU3) + 572*pow6(mU3)) + 9*pow8(mQ3)) - 2*(971*mQ32
+     + 90*mSq2 + 971*mU32)*power10(m3)) + 10*(m32 - mU32)*logmqQ3*(-
+     4*pow12(m3) + 42*mU32*pow4(mQ3)*pow6(m3) + 42*mQ32*pow4(mU3)*pow6(m3) -
+     4*m3*(m32 - mQ32)*(m32 - mU32)*Xt*(-((mQ32 - 12*mSq2 + mU32)*pow4(m3))
+     + m32*(mQ32*mU32 - 12*pow4(msq)) + 6*mU32*pow4(msq) + 6*mQ32*(-2*mSq2*
+     mU32 + pow4(msq)) + pow6(m3)) - 14*mU32*pow4(m3)*pow6(mQ3) + 2*pow6(m3)
+     *pow6(mQ3) - 14*mQ32*pow4(m3)*pow6(mU3) + 2*pow6(m3)*pow6(mU3) - 84*
+     mQ32*mU32*pow8(m3) - 6*pow4(mQ3)*pow8(m3) - 6*pow4(mU3)*pow8(m3) + 20*
+     mQ32*power10(m3) + 20*mU32*power10(m3) + 3*(m32 - mSq2)*(-(mQ32*mSq2*
+     mU32*(pow4(mQ3) + pow4(mU3))) + (-8*mSq2*mU32 + mQ32*(-8*mSq2 + 30*
+     mU32) + 3*pow4(mQ3) + 3*pow4(mU3))*pow6(m3) - pow4(m3)*((-9*mSq2 + 15*
+     mU32)*pow4(mQ3) - 9*mSq2*pow4(mU3) + 3*mQ32*(2*mSq2*mU32 + 5*pow4(mU3))
+     + pow6(mQ3) + pow6(mU3)) + m32*(3*mSq2*mU32*pow4(mQ3) + (-3*mSq2 + 5*
+     mU32)*pow6(mQ3) - 3*mSq2*pow6(mU3) + mQ32*(3*mSq2*pow4(mU3) + 5*pow6(
+     mU3))) + (-8*mQ32 + 6*mSq2 - 8*mU32)*pow8(m3) + 2*power10(m3))) + (2*
+     logU3Q3*(604*mQ32*mU32*pow12(m3) - 204*mQ32*pow14(m3) - 180*
+     mU32*pow14(m3) + 64*pow16(m3) + 64*mU32*pow2(m32 - mQ32)*pow2(m32 -
+     mU32)*pow2(Xt)*pow4(m3) + 234*pow12(m3)*pow4(mQ3) + 122*pow12(m3)*pow4(
+     mU3) - 239*pow4(mU3)*pow6(m3)*pow6(mQ3) - 13*pow4(mQ3)*pow6(m3)*pow6(
+     mU3) - 53*pow4(m3)*pow6(mQ3)*pow6(mU3) + 503*pow4(mQ3)*pow4(mU3)*pow8(
+     m3) + 401*mU32*pow6(mQ3)*pow8(m3) + 13*mQ32*pow6(mU3)*pow8(m3) + 43*
+     pow4(m3)*pow4(mU3)*pow8(mQ3) - 76*mU32*pow6(m3)*pow8(mQ3) + 24*m32*
+     pow6(mU3)*pow8(mQ3) + 13*pow8(m3)*pow8(mQ3) + 61*pow4(m3)*pow4(mQ3)*
+     pow8(mU3) - 49*mQ32*pow6(m3)*pow8(mU3) - 6*m32*pow6(mQ3)*pow8(mU3) +
+     30*pow8(m3)*pow8(mU3) - 6*pow8(mQ3)*pow8(mU3) - 2*(m32 - mQ32)*(m32 -
+     mU32)*Xt*(68*pow11(m3) + 12*m3*pow4(mQ3)*pow6(mU3) + pow5(m3)*(-184*
+     mU32*pow4(mQ3) - 215*mQ32*pow4(mU3) + 3*pow6(mU3)) + pow3(m3)*(105*
+     pow4(mQ3)*pow4(mU3) - 17*mQ32*pow6(mU3)) + (353*mQ32*mU32 + 75*pow4(
+     mQ3) + 120*pow4(mU3))*pow7(m3) - (137*mQ32 + 183*mU32)*pow9(m3)) - 779*
+     mU32*pow4(mQ3)*power10(m3) - 369*mQ32*pow4(mU3)*power10(m3) - 101*pow6(
+     mQ3)*power10(m3) - 31*pow6(mU3)*power10(m3) + 13*mQ32*pow4(m3)*power10(
+     mU3) - 18*m32*pow4(mQ3)*power10(mU3) - 7*pow6(m3)*power10(mU3) + 6*
+     pow6(mQ3)*power10(mU3)))/(mQ32 - mU32)))/(pow3(m32 - mQ32)*pow4(m32 -
+     mU32)))/18.;
 }
 
 /**
@@ -3297,185 +3453,13 @@ double ThresholdCalculator::getDeltaYtAlphas2(Limits limit, int omitLogs) const
    const double lmQ3MR = omitLogs * std::log(Mst12 / MR2) + std::log(mQ32 / Mst12);
 
    switch (limit) {
-      case Limits::GENERAL: {
-         const double logmqQ3 = std::log(msq2/mQ32);
-         const double logU3Q3 = std::log(mU32/mQ32);
-         const double logm3Q3 = std::log(m32/mQ32);
-
-         return (4*pow2(lmQ3MR) - 60*pow2(logmqQ3) - (16*Xt*(-3*m3*(mQ32 + 10*msq2
-        + mU32) + 14*pow3(m3)))/((m32 - mQ32)*(m32 - mU32)) + (60*(mQ32 - msq2)
-        *dilog(1 - msq2/mQ32)*(-3*m32*(mQ32 - msq2) + mQ32*(mQ32 + msq2) + (8*
-        m3*(m32 - mQ32)*(mQ32 - msq2)*Xt)/(mQ32 - mU32) - 2*pow4(m3)))/pow3(m32
-        - mQ32) + (60*(msq2 - mU32)*dilog(1 - msq2/mU32)*(-3*m32*(msq2 - mU32)
-        - mU32*(msq2 + mU32) + (8*m3*(m32 - mU32)*(msq2 - mU32)*Xt)/(-mQ32 +
-        mU32) + 2*pow4(m3)))/pow3(m32 - mU32) + 60*(m32 - msq2)*dilog(1 - msq2/
-        m32)*(1/(-m32 + mQ32) + 1/(-m32 + mU32) + (3*mU32)/pow2(m32 - mU32) - (
-        8*m3*(mQ32*(msq2 - 2*mU32) + msq2*mU32 + m32*(mQ32 - 2*msq2 + mU32))*
-        Xt)/(pow2(m32 - mQ32)*pow2(m32 - mU32)) + (mQ32*(-3*m32 + 3*mQ32 + 4*
-        msq2))/pow3(-m32 + mQ32) - msq2*(3*(1/pow2(m32 - mQ32) + 1/pow2(m32 -
-        mU32)) + (4*mU32)/pow3(m32 - mU32)) + (4*pow4(mQ3))/pow3(m32 - mQ32) +
-        (4*pow4(mU3))/pow3(m32 - mU32)) - (20*logmqQ3*(-24*m3*mQ32*msq2*
-        mU32*Xt + 24*msq2*(mQ32 + mU32)*Xt*pow3(m3) + 3*mQ32*msq2*pow4(mU3) +
-        pow4(mQ3)*(3*msq2*mU32 + 10*pow4(mU3)) + pow4(m3)*(-15*msq2*mU32 +
-        mQ32*(-15*msq2 + 44*mU32) + 11*pow4(mQ3) + 11*pow4(mU3)) + 3*m32*((3*
-        msq2 - 7*mU32)*pow4(mQ3) + 3*msq2*pow4(mU3) - mQ32*(4*msq2*mU32 + 7*
-        pow4(mU3))) - 24*msq2*Xt*pow5(m3) + (-23*mQ32 + 18*msq2 - 23*mU32)*
-        pow6(m3) + 12*pow8(m3)))/(pow2(m32 - mQ32)*pow2(m32 - mU32)) + (-(mQ32*
-        mU32*(6*mU32*(10*msq2 + mU32) + mQ32*(60*msq2 + 169*mU32) + 6*pow4(mQ3)
-        )) + pow4(m3)*(4*mQ32*(75*msq2 - 28*mU32) + 300*msq2*mU32 + 93*pow4(
-        mQ3) + 93*pow4(mU3)) - 6*(47*mQ32 + 60*msq2 + 47*mU32)*pow6(m3) - 2*
-        m32*(2*(45*msq2 - 52*mU32)*pow4(mQ3) + 9*(10*msq2 + mU32)*pow4(mU3) -
-        8*mQ32*(15*msq2*mU32 + 13*pow4(mU3)) + 9*pow6(mQ3)) + 291*pow8(m3))/(
-        pow2(m32 - mQ32)*pow2(m32 - mU32)) - (2*(mQ32 - mU32)*dilog(1 - mU32/
-        mQ32)*(-8*m3*mQ32*mU32*Xt*(-(mQ32*mU32) + 3*pow4(mQ3) + 3*pow4(mU3)) -
-        16*Xt*(7*mQ32*mU32 + 4*pow4(mQ3) + 4*pow4(mU3))*pow5(m3) + (-76*mQ32*
-        mU32 + 34*pow4(mQ3) + 34*pow4(mU3))*pow6(m3) + 7*pow4(mU3)*pow6(mQ3) +
-        pow4(m3)*(65*mU32*pow4(mQ3) + 65*mQ32*pow4(mU3) - 29*pow6(mQ3) - 29*
-        pow6(mU3)) + 7*pow4(mQ3)*pow6(mU3) + 8*Xt*pow3(m3)*(7*mU32*pow4(mQ3) +
-        7*mQ32*pow4(mU3) + 3*pow6(mQ3) + 3*pow6(mU3)) + 80*(mQ32 + mU32)*Xt*
-        pow7(m3) - 14*(mQ32 + mU32)*pow8(m3) + 3*mU32*pow8(mQ3) + 3*mQ32*pow8(
-        mU3) + m32*(-34*pow4(mQ3)*pow4(mU3) - 26*mU32*pow6(mQ3) - 26*mQ32*pow6(
-        mU3) + 9*pow8(mQ3) + 9*pow8(mU3)) - 40*Xt*pow9(m3) + 12*power10(m3)))/(
-        pow3(m32 - mQ32)*pow3(m32 - mU32)) + (pow2(logU3Q3)*((128*m32*
-        pow2(m32 - mU32)*pow2(Xt)*pow4(mU3))/pow2(mQ32 - mU32) + Xt*((8*m3*(
-        mQ32 - mU32)*pow2(m32 - mU32)*(-(mQ32*mU32) - 5*m32*(mQ32 + mU32) + 5*
-        pow4(m3) + 3*pow4(mQ3) + 3*pow4(mU3)))/pow2(m32 - mQ32) - (8*(m32 -
-        mU32)*((69*mQ32*mU32 + pow4(mQ3) - 86*pow4(mU3))*pow5(m3) + m3*mU32*(
-        10*mU32*pow4(mQ3) + 30*mU32*pow4(msq) - 60*msq2*pow4(mU3) + mQ32*(60*
-        msq2*mU32 - 30*pow4(msq) + 4*pow4(mU3)) - 3*pow6(mQ3) - 27*pow6(mU3)) +
-        pow3(m3)*(-11*mU32*pow4(mQ3) - 30*mU32*pow4(msq) + mQ32*(-60*msq2*mU32
-        + 30*pow4(msq) - 59*pow4(mU3)) + 60*msq2*pow4(mU3) + 3*pow6(mQ3) + 99*
-        pow6(mU3)) - 18*(mQ32 - mU32)*pow7(m3)))/pow2(mQ32 - mU32)) + ((mQ32 -
-        mU32)*pow4(mU3)*(4*mQ32*mU32 + 3*pow4(mQ3) + 30*pow4(msq) + 21*pow4(
-        mU3)) + 2*(mQ32*(30*msq2 - 34*mU32) - 30*msq2*mU32 + pow4(mQ3) - 351*
-        pow4(mU3))*pow6(m3) - 2*m32*mU32*(18*mU32*pow4(mQ3) + 6*mU32*(-15*msq2*
-        mU32 + 5*pow4(msq) + 4*pow4(mU3)) + mQ32*(90*msq2*mU32 - 30*pow4(msq) +
-        25*pow4(mU3)) - 3*pow6(mQ3)) + pow4(m3)*(33*mU32*pow4(mQ3) + 90*mU32*
-        pow4(msq) - 120*msq2*pow4(mU3) + mQ32*(120*msq2*mU32 - 90*pow4(msq) +
-        141*pow4(mU3)) - 9*pow6(mQ3) + 347*pow6(mU3)) + (-44*mQ32 + 556*mU32)*
-        pow8(m3) - 128*power10(m3))/(mQ32 - mU32) + ((m32 - mU32)*(-mQ32 +
-        mU32)*((-76*mQ32*mU32 + 34*pow4(mQ3) + 34*pow4(mU3))*pow6(m3) + 7*pow4(
-        mU3)*pow6(mQ3) + pow4(m3)*(65*mU32*pow4(mQ3) + 65*mQ32*pow4(mU3) - 29*
-        pow6(mQ3) - 29*pow6(mU3)) + 7*pow4(mQ3)*pow6(mU3) - 14*(mQ32 + mU32)*
-        pow8(m3) + 3*mU32*pow8(mQ3) + 3*mQ32*pow8(mU3) + m32*(-34*pow4(mQ3)*
-        pow4(mU3) - 26*mU32*pow6(mQ3) - 26*mQ32*pow6(mU3) + 9*pow8(mQ3) + 9*
-        pow8(mU3)) + 12*power10(m3)))/pow3(m32 - mQ32)))/pow4(m32 - mU32) + (2*
-        logU3Q3*(10*logmqQ3*(-2*(3*msq2 + mU32)*pow4(m3) + 3*
-        mU32*pow4(msq) + (4*m3*(m32 - mU32)*Xt*(m32*mU32 + 12*msq2*mU32 - 6*
-        pow4(msq) - pow4(mU3)))/(-mQ32 + mU32) + 3*m32*(-6*msq2*mU32 + 3*pow4(
-        msq) + pow4(mU3)) - pow6(mU3)) + (8*(m32 - mU32)*Xt*(-(mU32*(53*mQ32 +
-        30*msq2 + 61*mU32)*pow3(m3)) + m3*mU32*(mQ32*(30*msq2 + 53*mU32) + 3*
-        pow4(mQ3) + 3*pow4(mU3)) + (-16*mQ32 + 55*mU32)*pow5(m3) + 16*pow7(m3))
-        )/((m32 - mQ32)*(mQ32 - mU32)) + (-(mQ32*(mQ32 - mU32)*(2*mQ32*(15*msq2
-        - 64*mU32) + 3*pow4(mQ3) - 3*pow4(mU3))*pow4(mU3)) + mU32*pow4(m3)*(6*(
-        30*msq2 + 157*mU32)*pow4(mQ3) - 5*mQ32*(42*msq2*mU32 - 5*pow4(mU3)) +
-        30*msq2*pow4(mU3) + 163*pow6(mQ3) - 106*pow6(mU3)) + pow6(m3)*(-622*
-        mU32*pow4(mQ3) - 5*mQ32*(18*msq2*mU32 + 197*pow4(mU3)) + 53*pow6(mQ3) +
-        18*(5*msq2*pow4(mU3) + pow6(mU3))) + (764*mQ32*mU32 - 105*pow4(mQ3) +
-        365*pow4(mU3))*pow8(m3) - m32*mU32*(-6*pow4(mQ3)*(25*msq2*mU32 - 41*
-        pow4(mU3)) + (90*msq2 + 271*mU32)*pow6(mQ3) + 3*mQ32*(20*msq2*pow4(mU3)
-        - 93*pow6(mU3)) + 9*pow8(mQ3) + 9*pow8(mU3)) + 4*(13*mQ32 - 77*mU32)*
-        power10(m3))/((mQ32 - mU32)*pow2(m32 - mQ32))))/pow3(m32 - mU32) - 4*
-        lmQ3MR*(20*logmqQ3 + (8*Xt*pow3(m3))/((m32 - mQ32)*(m32 - mU32))
-        - (logU3Q3*(8*mU32*(mQ32 + 15*mU32)*pow4(m3) - 200*Xt*pow3(m3)*
-        pow4(mU3) + (34*mQ32 - 98*mU32)*pow6(m3) + 23*(mQ32 - mU32)*pow6(mU3) +
-        136*m3*Xt*pow6(mU3) + m32*(-69*mQ32*pow4(mU3) + 5*pow6(mU3)) + 64*Xt*
-        pow7(m3)))/((-mQ32 + mU32)*pow3(m32 - mU32)) + (-463*m32*mQ32*mU32*(
-        mQ32 + mU32) + 202*pow4(mQ3)*pow4(mU3) + pow4(m3)*(1044*mQ32*mU32 +
-        257*pow4(mQ3) + 257*pow4(mU3)) - 573*(mQ32 + mU32)*pow6(m3) + 312*pow8(
-        m3))/(pow2(m32 - mQ32)*pow2(m32 - mU32)) - (logm3Q3*(-192*Xt*
-        pow11(m3) + 154*pow12(m3) + 72*m32*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3) -
-        208*Xt*pow3(m3)*pow4(mQ3)*pow4(mU3) + 408*mQ32*mU32*(mQ32 + mU32)*Xt*
-        pow5(m3) - 24*pow6(mQ3)*pow6(mU3) - pow6(m3)*(95*mU32*pow4(mQ3) + 95*
-        mQ32*pow4(mU3) + 33*pow6(mQ3) + 33*pow6(mU3)) - pow4(m3)*(152*pow4(mQ3)
-        *pow4(mU3) + 11*mU32*pow6(mQ3) + 11*mQ32*pow6(mU3)) - 200*Xt*(4*mQ32*
-        mU32 + pow4(mQ3) + pow4(mU3))*pow7(m3) + (406*mQ32*mU32 + 163*pow4(mQ3)
-        + 163*pow4(mU3))*pow8(m3) + 392*(mQ32 + mU32)*Xt*pow9(m3) - 288*(mQ32 +
-        mU32)*power10(m3)))/(pow3(m32 - mQ32)*pow3(m32 - mU32))) + 2*pow2(logm3Q3)*
-        (-15*(m32 - msq2)*(1/(m32 - mQ32) + 1/(m32 - mU32) - (3*
-        mU32)/pow2(m32 - mU32) + (mQ32*(-3*m32 + 3*mQ32 + 4*msq2))/pow3(m32 -
-        mQ32) + msq2*(3*(1/pow2(m32 - mQ32) + 1/pow2(m32 - mU32)) + (4*mU32)/
-        pow3(m32 - mU32)) + (4*pow4(mQ3))/pow3(-m32 + mQ32) + (4*pow4(mU3))/
-        pow3(-m32 + mU32)) + (64*pow2(Xt)*pow6(m3))/(pow2(m32 - mQ32)*pow2(m32
-        - mU32)) + (8*m3*Xt*(-15*(m32 - mQ32)*(m32 - msq2)*(m32 - mU32)*(mQ32*(
-        msq2 - 2*mU32) + msq2*mU32 + m32*(mQ32 - 2*msq2 + mU32)) - m32*(-142*
-        m32*mQ32*mU32*(mQ32 + mU32) + 87*pow4(mQ3)*pow4(mU3) + pow4(m3)*(220*
-        mQ32*mU32 + 57*pow4(mQ3) + 57*pow4(mU3)) - 82*(mQ32 + mU32)*pow6(m3) +
-        27*pow8(m3))))/(pow3(m32 - mQ32)*pow3(m32 - mU32)) + (-878*(mQ32 +
-        mU32)*pow14(m3) + 262*pow16(m3) - pow4(m3)*pow4(mQ3)*pow4(mU3)*(452*
-        mQ32*mU32 + pow4(mQ3) + pow4(mU3)) + pow12(m3)*(2972*mQ32*mU32 + 885*
-        pow4(mQ3) + 885*pow4(mU3)) + 144*m32*(mQ32 + mU32)*pow6(mQ3)*pow6(mU3)
-        - 36*pow8(mQ3)*pow8(mU3) + pow8(m3)*(2404*pow4(mQ3)*pow4(mU3) + 1004*
-        mU32*pow6(mQ3) + 1004*mQ32*pow6(mU3) + 49*pow8(mQ3) + 49*pow8(mU3)) -
-        2*pow6(m3)*(184*pow4(mU3)*pow6(mQ3) + 184*pow4(mQ3)*pow6(mU3) + 79*
-        mU32*pow8(mQ3) + 79*mQ32*pow8(mU3)) - 4*(733*mU32*pow4(mQ3) + 733*mQ32*
-        pow4(mU3) + 80*pow6(mQ3) + 80*pow6(mU3))*power10(m3))/(pow4(m32 - mQ32)
-        *pow4(m32 - mU32))) + (2*dilog(1 - m32/mQ32)*(-8*m3*(m32 - mU32)*Xt*(
-        m32*(mQ32 - 37*mU32) - 7*mQ32*mU32 + 18*pow4(m3) + 3*pow4(mQ3) + 22*
-        pow4(mU3)) + (128*pow12(m3) - mU32*pow4(mQ3)*(mU32*pow4(mQ3) + 19*mQ32*
-        pow4(mU3) + 3*pow6(mQ3) - 23*pow6(mU3)) + pow6(m3)*(-251*mU32*pow4(mQ3)
-        - 1025*mQ32*pow4(mU3) + 9*pow6(mQ3) - 13*pow6(mU3)) + (902*mQ32*mU32 +
-        98*pow4(mQ3) + 280*pow4(mU3))*pow8(m3) + pow4(m3)*(417*pow4(mQ3)*pow4(
-        mU3) - 151*mU32*pow6(mQ3) + 391*mQ32*pow6(mU3) + 20*pow8(mQ3) - 37*
-        pow8(mU3)) - 2*(147*mQ32 + 173*mU32)*power10(m3) + m32*(41*pow4(mU3)*
-        pow6(mQ3) - 167*pow4(mQ3)*pow6(mU3) + 41*mU32*pow8(mQ3) - 34*mQ32*pow8(
-        mU3) - 9*power10(mQ3)))/pow2(m32 - mQ32)))/((mQ32 - mU32)*pow3(m32 -
-        mU32)) + (2*dilog(1 - m32/mU32)*(8*m3*(m32 - mQ32)*Xt*(-7*mQ32*mU32 +
-        m32*(-37*mQ32 + mU32) + 18*pow4(m3) + 22*pow4(mQ3) + 3*pow4(mU3)) + (-
-        128*pow12(m3) + pow6(m3)*(1025*mU32*pow4(mQ3) + 251*mQ32*pow4(mU3) +
-        13*pow6(mQ3) - 9*pow6(mU3)) + 19*pow6(mQ3)*pow6(mU3) - 2*(451*mQ32*mU32
-        + 140*pow4(mQ3) + 49*pow4(mU3))*pow8(m3) - 23*pow4(mU3)*pow8(mQ3) +
-        pow4(m3)*(-417*pow4(mQ3)*pow4(mU3) - 391*mU32*pow6(mQ3) + 151*mQ32*
-        pow6(mU3) + 37*pow8(mQ3) - 20*pow8(mU3)) + pow4(mQ3)*pow8(mU3) + m32*
-        mU32*(-41*pow4(mQ3)*pow4(mU3) + 167*mU32*pow6(mQ3) - 41*mQ32*pow6(mU3)
-        + 34*pow8(mQ3) + 9*pow8(mU3)) + (346*mQ32 + 294*mU32)*power10(m3) + 3*
-        mQ32*power10(mU3))/pow2(m32 - mU32)))/((mQ32 - mU32)*pow3(m32 - mQ32))
-        + (2*logm3Q3*(8*(m32 - mQ32)*Xt*pow2(m32 - mU32)*pow3(m3)*(3*
-        mU32*(10*msq2 + mU32) - 15*m32*(5*mQ32 + 4*msq2 + 5*mU32) + mQ32*(30*
-        msq2 + 59*mU32) + 85*pow4(m3) + 3*pow4(mQ3)) - (m32 - mU32)*(864*pow12(
-        m3) + 48*pow6(mQ3)*pow6(mU3) + 3*m32*mQ32*mU32*(5*(2*msq2 - 23*mU32)*
-        pow4(mQ3) - 115*mQ32*pow4(mU3) + 10*msq2*pow4(mU3) + pow6(mQ3) + pow6(
-        mU3)) - 9*pow6(m3)*((30*msq2 + 317*mU32)*pow4(mQ3) + 30*msq2*pow4(mU3)
-        + mQ32*(-20*msq2*mU32 + 317*pow4(mU3)) + 39*pow6(mQ3) + 39*pow6(mU3)) +
-        4*(60*msq2*mU32 + 2*mQ32*(30*msq2 + 511*mU32) + 365*pow4(mQ3) + 365*
-        pow4(mU3))*pow8(m3) + pow4(m3)*(pow4(mQ3)*(-90*msq2*mU32 + 1894*pow4(
-        mU3)) + (90*msq2 + 572*mU32)*pow6(mQ3) + 9*(10*msq2 + mU32)*pow6(mU3) +
-        mQ32*(-90*msq2*pow4(mU3) + 572*pow6(mU3)) + 9*pow8(mQ3)) - 2*(971*mQ32
-        + 90*msq2 + 971*mU32)*power10(m3)) + 10*(m32 - mU32)*logmqQ3*(-
-        4*pow12(m3) + 42*mU32*pow4(mQ3)*pow6(m3) + 42*mQ32*pow4(mU3)*pow6(m3) -
-        4*m3*(m32 - mQ32)*(m32 - mU32)*Xt*(-((mQ32 - 12*msq2 + mU32)*pow4(m3))
-        + m32*(mQ32*mU32 - 12*pow4(msq)) + 6*mU32*pow4(msq) + 6*mQ32*(-2*msq2*
-        mU32 + pow4(msq)) + pow6(m3)) - 14*mU32*pow4(m3)*pow6(mQ3) + 2*pow6(m3)
-        *pow6(mQ3) - 14*mQ32*pow4(m3)*pow6(mU3) + 2*pow6(m3)*pow6(mU3) - 84*
-        mQ32*mU32*pow8(m3) - 6*pow4(mQ3)*pow8(m3) - 6*pow4(mU3)*pow8(m3) + 20*
-        mQ32*power10(m3) + 20*mU32*power10(m3) + 3*(m32 - msq2)*(-(mQ32*msq2*
-        mU32*(pow4(mQ3) + pow4(mU3))) + (-8*msq2*mU32 + mQ32*(-8*msq2 + 30*
-        mU32) + 3*pow4(mQ3) + 3*pow4(mU3))*pow6(m3) - pow4(m3)*((-9*msq2 + 15*
-        mU32)*pow4(mQ3) - 9*msq2*pow4(mU3) + 3*mQ32*(2*msq2*mU32 + 5*pow4(mU3))
-        + pow6(mQ3) + pow6(mU3)) + m32*(3*msq2*mU32*pow4(mQ3) + (-3*msq2 + 5*
-        mU32)*pow6(mQ3) - 3*msq2*pow6(mU3) + mQ32*(3*msq2*pow4(mU3) + 5*pow6(
-        mU3))) + (-8*mQ32 + 6*msq2 - 8*mU32)*pow8(m3) + 2*power10(m3))) + (2*
-        logU3Q3*(604*mQ32*mU32*pow12(m3) - 204*mQ32*pow14(m3) - 180*
-        mU32*pow14(m3) + 64*pow16(m3) + 64*mU32*pow2(m32 - mQ32)*pow2(m32 -
-        mU32)*pow2(Xt)*pow4(m3) + 234*pow12(m3)*pow4(mQ3) + 122*pow12(m3)*pow4(
-        mU3) - 239*pow4(mU3)*pow6(m3)*pow6(mQ3) - 13*pow4(mQ3)*pow6(m3)*pow6(
-        mU3) - 53*pow4(m3)*pow6(mQ3)*pow6(mU3) + 503*pow4(mQ3)*pow4(mU3)*pow8(
-        m3) + 401*mU32*pow6(mQ3)*pow8(m3) + 13*mQ32*pow6(mU3)*pow8(m3) + 43*
-        pow4(m3)*pow4(mU3)*pow8(mQ3) - 76*mU32*pow6(m3)*pow8(mQ3) + 24*m32*
-        pow6(mU3)*pow8(mQ3) + 13*pow8(m3)*pow8(mQ3) + 61*pow4(m3)*pow4(mQ3)*
-        pow8(mU3) - 49*mQ32*pow6(m3)*pow8(mU3) - 6*m32*pow6(mQ3)*pow8(mU3) +
-        30*pow8(m3)*pow8(mU3) - 6*pow8(mQ3)*pow8(mU3) - 2*(m32 - mQ32)*(m32 -
-        mU32)*Xt*(68*pow11(m3) + 12*m3*pow4(mQ3)*pow6(mU3) + pow5(m3)*(-184*
-        mU32*pow4(mQ3) - 215*mQ32*pow4(mU3) + 3*pow6(mU3)) + pow3(m3)*(105*
-        pow4(mQ3)*pow4(mU3) - 17*mQ32*pow6(mU3)) + (353*mQ32*mU32 + 75*pow4(
-        mQ3) + 120*pow4(mU3))*pow7(m3) - (137*mQ32 + 183*mU32)*pow9(m3)) - 779*
-        mU32*pow4(mQ3)*power10(m3) - 369*mQ32*pow4(mU3)*power10(m3) - 101*pow6(
-        mQ3)*power10(m3) - 31*pow6(mU3)*power10(m3) + 13*mQ32*pow4(m3)*power10(
-        mU3) - 18*m32*pow4(mQ3)*power10(mU3) - 7*pow6(m3)*power10(mU3) + 6*
-        pow6(mQ3)*power10(mU3)))/(mQ32 - mU32)))/(pow3(m32 - mQ32)*pow4(m32 -
-        mU32)))/18.;
-      }
-
+      case Limits::GENERAL:
+         return eval_regularized(
+            [&] (const std::array<double,3>& m2) {
+               return getDeltaYtAlphas2General(m2[0], m2[1], m2[2], msq2, omitLogs);
+            },
+            std::array<double,3>{p.mq2(2,2), p.mu2(2,2), pow2(p.MG)},
+            std::array<Triple,0>{}, tol_at_as);
       case Limits::MQ3_EQ_MU3: {
          const double logmqQ3 = std::log(msq2/mQ32);
          const double logm3Q3 = std::log(m32/mQ32);
@@ -3730,6 +3714,20 @@ double ThresholdCalculator::getDeltaYtAlphas2(Limits limit, int omitLogs) const
 }
 
 /**
+ * getDeltaLambdaAlphat for general masses (expression for Limits::GENERAL)
+ */
+double ThresholdCalculator::getDeltaLambdaAlphatGeneral(double mQ32, double mU32, int omitLogs) const
+{
+   const double Mst12 = pow2(p.MSt(0));
+   const double MR2 = pow2(p.scale);
+   const double Xt = calcXt();
+   const double lmQ3MR = omitLogs * std::log(Mst12 / MR2) + std::log(mQ32 / Mst12);
+
+   return 12*pow4(Xt)/pow2(mQ32 - mU32) + 12*lmQ3MR + (6 - 12*pow2(Xt)/(mQ32 - mU32)
+      + (6*(mQ32 + mU32)/pow3(mQ32 - mU32))*pow4(Xt))*std::log(mU32/mQ32);
+}
+
+/**
  * Returns delta lambda_at in the MSbar scheme for a given mass limit
  * @param limit an integer key for a mass limit
  * @param omitLogs an integer key to omit all mu terms
@@ -3752,11 +3750,13 @@ double ThresholdCalculator::getDeltaLambdaAlphat(Limits limit, int omitLogs) con
       limit = Limits::MQ3_EQ_MU3;
 
    switch (limit) {
-      case Limits::GENERAL: {
-         const double mU32 = p.mu2(2,2);
-         return 12*pow4(Xt)/pow2(mQ32 - mU32) + 12*lmQ3MR + (6 - 12*pow2(Xt)/(mQ32 - mU32)
-            + (6*(mQ32 + mU32)/pow3(mQ32 - mU32))*pow4(Xt))*std::log(mU32/mQ32);
-      }
+      case Limits::GENERAL:
+         return eval_regularized(
+            [&] (const std::array<double,2>& m2) {
+               return getDeltaLambdaAlphatGeneral(m2[0], m2[1], omitLogs);
+            },
+            std::array<double,2>{p.mq2(2,2), p.mu2(2,2)},
+            std::array<Triple,0>{}, tol_at_as);
       case Limits::MQ3_EQ_MU3:
          return 12*lmQ3MR + 12*pow2(Xt)/mQ32 - pow4(Xt)/pow2(mQ32);
       default:
@@ -3764,6 +3764,82 @@ double ThresholdCalculator::getDeltaLambdaAlphat(Limits limit, int omitLogs) con
    };
 
    throw std::runtime_error("Mass limit not included!");
+}
+
+/**
+ * getDeltaLambdaAlphatAlphas for general masses (expression for Limits::GENERAL)
+ */
+double ThresholdCalculator::getDeltaLambdaAlphatAlphasGeneral(double mQ32, double mU32, double m32, int omitLogs) const
+{
+   using std::log;
+   using himalaya::dilog;
+
+   const double Mst12 = pow2(p.MSt(0));
+   const double MR2 = pow2(p.scale);
+   const double m3 = std::sqrt(m32);
+   const double mU3 = std::sqrt(mU32);
+   const double mQ3 = std::sqrt(mQ32);
+   const double Xt = calcXt();
+   const double lmQ3MR = omitLogs * log(Mst12 / MR2) + log(mQ32 / Mst12);
+
+   return 16*(-6*pow2(lmQ3MR) - (4*m32*pow2(Xt))/(pow2(mQ3)*pow2(mU3)) - (32*m3*
+     pow3(Xt))/pow2(mQ32 - mU32) - (2*dilog(1 - m32/pow2(mQ3))*(-8*(m32 -
+     mQ32)*Xt*pow2(mQ32 - mU32)*pow3(m3) - 4*m3*(2*m32 - mQ32 - mU32)*pow2(
+     m32 - mQ32)*pow3(Xt) + 2*pow3(mQ32 - mU32)*pow4(m3) - (2*m32 - mQ32 -
+     mU32)*pow2(m32 - mQ32)*pow4(Xt)))/(pow2(m32 - mQ32)*pow3(mQ32 - mU32))
+     - (2*dilog(1 - m32/pow2(mU3))*(8*(m32 - mU32)*Xt*pow2(mQ32 - mU32)*
+     pow3(m3) + 4*m3*(2*m32 - mQ32 - mU32)*pow2(m32 - mU32)*pow3(Xt) + 2*
+     pow3(mQ32 - mU32)*pow4(m3) + (2*m32 - mQ32 - mU32)*pow2(m32 - mU32)*
+     pow4(Xt)))/(pow2(m32 - mU32)*pow3(mQ32 - mU32)) + (-6*m32*mQ32*mU32*(
+     mQ32 + mU32) + 3*pow4(mQ3)*pow4(mU3) + pow4(m3)*(9*mQ32*mU32 + 2*pow4(
+     mQ3) + 2*pow4(mU3)) - 2*(mQ32 + mU32)*pow6(m3))/((-m32 + mQ32)*(m32 -
+     mU32)*pow2(mQ3)*pow2(mU3)) + (2*pow4(Xt)*(-5*m32*mQ32*mU32*(mQ32 +
+     mU32) + 5*pow4(mQ3)*pow4(mU3) - pow4(m3)*(-5*mQ32*mU32 + pow4(mQ3) +
+     pow4(mU3)) + (mQ32 + mU32)*pow6(m3)))/((m32 - mQ32)*(m32 - mU32)*pow2(
+     mQ3)*pow2(mU3)*pow2(mQ32 - mU32)) + (2*lmQ3MR*(((mQ32 - mU32)*(8*m3*
+     mQ32*mU32*pow3(Xt) + 2*mQ32*mU32*(-2*mQ32*mU32 + pow4(mQ3) + pow4(mU3)
+     - 3*pow4(Xt)) - m32*(pow2(-(mU3*pow2(Xt)) + pow3(mU3)) - (mU32 + 2*
+     pow2(Xt))*pow4(mQ3) + mQ32*(4*mU32*pow2(Xt) - pow4(mU3) + pow4(Xt)) +
+     pow6(mQ3))))/(pow2(mQ3)*pow2(mU3)) - log(mU32/pow2(mQ3))*(mU32*(-4*m3 +
+     3*Xt)*pow3(Xt) + (-9*mU32 + 4*m3*Xt - 6*pow2(Xt))*pow4(mQ3) + 2*(2*m3 -
+     3*Xt)*Xt*pow4(mU3) + mQ32*(4*mU32*Xt*(-2*m3 + 3*Xt) + (-4*m3 + 3*Xt)*
+     pow3(Xt) + 9*pow4(mU3)) + 2*m32*pow4(Xt) + 3*pow6(mQ3) - 3*pow6(mU3))))
+     /pow3(mQ32 - mU32) - (pow2(log(mU32/pow2(mQ3)))*(4*(m32 - mU32)*Xt*(-(
+     m3*mU32) + 2*pow3(m3))*pow3(mQ32 - mU32) + 4*m3*(m32 - mU32)*(mQ32 -
+     mU32)*pow3(Xt)*(3*mQ32*mU32 - m32*(mQ32 + 3*mU32) + 2*pow4(m3) - pow4(
+     mU3)) - 2*pow2(mQ32 - mU32)*pow2(Xt)*((mQ32 - 3*mU32)*pow4(m3) + 2*(
+     mQ32 - 2*mU32)*pow4(mU3) + m32*(-4*mQ32*mU32 + 8*pow4(mU3))) + (-4*m32*
+     mU32 + 3*pow4(m3) + 2*pow4(mU3))*pow4(mQ32 - mU32) - 4*m3*(m32 - mU32)*
+     mU32*(mQ32 + mU32)*pow5(Xt) + pow4(Xt)*(-8*mQ32*mU32*pow4(m3) + (-4*
+     mQ32*mU32 + pow4(mQ3) - 5*pow4(mU3))*pow4(mU3) + 2*(mQ32 - mU32)*pow6(
+     m3) + m32*(-2*mU32*pow4(mQ3) + 10*mQ32*pow4(mU3) + 8*pow6(mU3)))))/(
+     pow2(m32 - mU32)*pow4(mQ32 - mU32)) + (log(mU32/pow2(mQ3))*(8*m3*(m32 -
+     mQ32)*Xt*pow2(m32 - mU32)*pow2(mQ32 - mU32) - 8*m3*(m32 - mQ32)*(mQ32 +
+     3*mU32)*pow2(m32 - mU32)*pow3(Xt) - 2*(m32 - mU32)*pow2(mQ32 - mU32)*
+     pow2(Xt)*(3*mQ32*mU32 - 2*m32*(3*mQ32 + 2*mU32) + 7*pow4(m3)) + 8*m3*(
+     m32 - mQ32)*(m32 - mU32)*mU32*pow5(Xt) + pow3(mQ32 - mU32)*(-((6*mQ32 +
+     7*mU32)*pow4(m3)) - 2*mQ32*pow4(mU3) + m32*(5*mQ32*mU32 + 3*pow4(mU3))
+     + 7*pow6(m3)) + pow4(Xt)*(-3*mQ32*(mQ32 + 5*mU32)*pow4(mU3) - pow4(m3)*
+     (15*mQ32*mU32 + 6*pow4(mQ3) + 29*pow4(mU3)) + (3*mQ32 + 7*mU32)*pow6(
+     m3) + m32*(7*mU32*pow4(mQ3) + 31*mQ32*pow4(mU3) + 16*pow6(mU3)) + 4*
+     pow8(m3))))/((m32 - mQ32)*pow2(m32 - mU32)*pow3(mQ32 - mU32)) - (m32*
+     log(m32/pow2(mQ3))*(-4*m32*(m32 - mQ32)*(m32 - mU32)*(m32 - mQ32 -
+     mU32)*pow2(Xt)*pow3(mQ32 - mU32) - 8*m3*(m32 - mQ32)*mQ32*(m32 - mU32)*
+     (mQ32 - mU32)*mU32*pow5(Xt) + m3*mQ32*mU32*log(mU32/pow2(mQ3))*(-4*(m32
+     - mQ32)*(m32 - mU32)*(2*m32 - mQ32 - mU32)*Xt*pow2(mQ32 - mU32) - 8*(
+     m32 - mQ32)*(m32 - mU32)*pow3(Xt)*(4*mQ32*mU32 - 2*m32*(mQ32 + mU32) +
+     2*pow4(m3) - pow4(mQ3) - pow4(mU3)) - 2*m3*pow2(mQ32 - mU32)*pow2(Xt)*(
+     -2*m32*(mQ32 + mU32) + 2*pow4(m3) + pow4(mQ3) + pow4(mU3)) + m3*(2*m32
+     - mQ32 - mU32)*pow4(mQ32 - mU32) + m3*(mQ32 + mU32)*(-2*m32*(mQ32 +
+     mU32) + 2*pow4(m3) + pow4(mQ3) + pow4(mU3))*pow4(Xt) - 4*(m32 - mQ32)*(
+     m32 - mU32)*(mQ32 + mU32)*pow5(Xt)) + m32*pow3(mQ32 - mU32)*(2*m32*(
+     mQ32 + mU32)*pow2(mQ32 - mU32) + pow4(m3)*(2*mQ32*mU32 - 4*pow4(mQ3) -
+     4*pow4(mU3)) + mQ32*mU32*(pow4(mQ3) + pow4(mU3)) + 2*(mQ32 + mU32)*
+     pow6(m3)) + 2*(mQ32 - mU32)*pow4(Xt)*(pow3(mQ32 + mU32)*pow4(m3) + (
+     mQ32 + mU32)*pow4(mQ3)*pow4(mU3) - m32*mQ32*mU32*(4*mQ32*mU32 + pow4(
+     mQ3) + pow4(mU3)) - 2*(mQ32*mU32 + pow4(mQ3) + pow4(mU3))*pow6(m3) + (
+     mQ32 + mU32)*pow8(m3))))/(pow2(mQ3)*pow2(m32 - mQ32)*pow2(mU3)*pow2(m32
+     - mU32)*pow3(mQ32 - mU32)));
 }
 
 /**
@@ -3792,66 +3868,13 @@ double ThresholdCalculator::getDeltaLambdaAlphatAlphas(Limits limit, int omitLog
       limit = Limits::MQ3_EQ_MU3_EQ_M3;
 
    switch (limit) {
-      case Limits::GENERAL:{
-         return 16*(-6*pow2(lmQ3MR) - (4*m32*pow2(Xt))/(pow2(mQ3)*pow2(mU3)) - (32*m3*
-        pow3(Xt))/pow2(mQ32 - mU32) - (2*dilog(1 - m32/pow2(mQ3))*(-8*(m32 -
-        mQ32)*Xt*pow2(mQ32 - mU32)*pow3(m3) - 4*m3*(2*m32 - mQ32 - mU32)*pow2(
-        m32 - mQ32)*pow3(Xt) + 2*pow3(mQ32 - mU32)*pow4(m3) - (2*m32 - mQ32 -
-        mU32)*pow2(m32 - mQ32)*pow4(Xt)))/(pow2(m32 - mQ32)*pow3(mQ32 - mU32))
-        - (2*dilog(1 - m32/pow2(mU3))*(8*(m32 - mU32)*Xt*pow2(mQ32 - mU32)*
-        pow3(m3) + 4*m3*(2*m32 - mQ32 - mU32)*pow2(m32 - mU32)*pow3(Xt) + 2*
-        pow3(mQ32 - mU32)*pow4(m3) + (2*m32 - mQ32 - mU32)*pow2(m32 - mU32)*
-        pow4(Xt)))/(pow2(m32 - mU32)*pow3(mQ32 - mU32)) + (-6*m32*mQ32*mU32*(
-        mQ32 + mU32) + 3*pow4(mQ3)*pow4(mU3) + pow4(m3)*(9*mQ32*mU32 + 2*pow4(
-        mQ3) + 2*pow4(mU3)) - 2*(mQ32 + mU32)*pow6(m3))/((-m32 + mQ32)*(m32 -
-        mU32)*pow2(mQ3)*pow2(mU3)) + (2*pow4(Xt)*(-5*m32*mQ32*mU32*(mQ32 +
-        mU32) + 5*pow4(mQ3)*pow4(mU3) - pow4(m3)*(-5*mQ32*mU32 + pow4(mQ3) +
-        pow4(mU3)) + (mQ32 + mU32)*pow6(m3)))/((m32 - mQ32)*(m32 - mU32)*pow2(
-        mQ3)*pow2(mU3)*pow2(mQ32 - mU32)) + (2*lmQ3MR*(((mQ32 - mU32)*(8*m3*
-        mQ32*mU32*pow3(Xt) + 2*mQ32*mU32*(-2*mQ32*mU32 + pow4(mQ3) + pow4(mU3)
-        - 3*pow4(Xt)) - m32*(pow2(-(mU3*pow2(Xt)) + pow3(mU3)) - (mU32 + 2*
-        pow2(Xt))*pow4(mQ3) + mQ32*(4*mU32*pow2(Xt) - pow4(mU3) + pow4(Xt)) +
-        pow6(mQ3))))/(pow2(mQ3)*pow2(mU3)) - log(mU32/pow2(mQ3))*(mU32*(-4*m3 +
-        3*Xt)*pow3(Xt) + (-9*mU32 + 4*m3*Xt - 6*pow2(Xt))*pow4(mQ3) + 2*(2*m3 -
-        3*Xt)*Xt*pow4(mU3) + mQ32*(4*mU32*Xt*(-2*m3 + 3*Xt) + (-4*m3 + 3*Xt)*
-        pow3(Xt) + 9*pow4(mU3)) + 2*m32*pow4(Xt) + 3*pow6(mQ3) - 3*pow6(mU3))))
-        /pow3(mQ32 - mU32) - (pow2(log(mU32/pow2(mQ3)))*(4*(m32 - mU32)*Xt*(-(
-        m3*mU32) + 2*pow3(m3))*pow3(mQ32 - mU32) + 4*m3*(m32 - mU32)*(mQ32 -
-        mU32)*pow3(Xt)*(3*mQ32*mU32 - m32*(mQ32 + 3*mU32) + 2*pow4(m3) - pow4(
-        mU3)) - 2*pow2(mQ32 - mU32)*pow2(Xt)*((mQ32 - 3*mU32)*pow4(m3) + 2*(
-        mQ32 - 2*mU32)*pow4(mU3) + m32*(-4*mQ32*mU32 + 8*pow4(mU3))) + (-4*m32*
-        mU32 + 3*pow4(m3) + 2*pow4(mU3))*pow4(mQ32 - mU32) - 4*m3*(m32 - mU32)*
-        mU32*(mQ32 + mU32)*pow5(Xt) + pow4(Xt)*(-8*mQ32*mU32*pow4(m3) + (-4*
-        mQ32*mU32 + pow4(mQ3) - 5*pow4(mU3))*pow4(mU3) + 2*(mQ32 - mU32)*pow6(
-        m3) + m32*(-2*mU32*pow4(mQ3) + 10*mQ32*pow4(mU3) + 8*pow6(mU3)))))/(
-        pow2(m32 - mU32)*pow4(mQ32 - mU32)) + (log(mU32/pow2(mQ3))*(8*m3*(m32 -
-        mQ32)*Xt*pow2(m32 - mU32)*pow2(mQ32 - mU32) - 8*m3*(m32 - mQ32)*(mQ32 +
-        3*mU32)*pow2(m32 - mU32)*pow3(Xt) - 2*(m32 - mU32)*pow2(mQ32 - mU32)*
-        pow2(Xt)*(3*mQ32*mU32 - 2*m32*(3*mQ32 + 2*mU32) + 7*pow4(m3)) + 8*m3*(
-        m32 - mQ32)*(m32 - mU32)*mU32*pow5(Xt) + pow3(mQ32 - mU32)*(-((6*mQ32 +
-        7*mU32)*pow4(m3)) - 2*mQ32*pow4(mU3) + m32*(5*mQ32*mU32 + 3*pow4(mU3))
-        + 7*pow6(m3)) + pow4(Xt)*(-3*mQ32*(mQ32 + 5*mU32)*pow4(mU3) - pow4(m3)*
-        (15*mQ32*mU32 + 6*pow4(mQ3) + 29*pow4(mU3)) + (3*mQ32 + 7*mU32)*pow6(
-        m3) + m32*(7*mU32*pow4(mQ3) + 31*mQ32*pow4(mU3) + 16*pow6(mU3)) + 4*
-        pow8(m3))))/((m32 - mQ32)*pow2(m32 - mU32)*pow3(mQ32 - mU32)) - (m32*
-        log(m32/pow2(mQ3))*(-4*m32*(m32 - mQ32)*(m32 - mU32)*(m32 - mQ32 -
-        mU32)*pow2(Xt)*pow3(mQ32 - mU32) - 8*m3*(m32 - mQ32)*mQ32*(m32 - mU32)*
-        (mQ32 - mU32)*mU32*pow5(Xt) + m3*mQ32*mU32*log(mU32/pow2(mQ3))*(-4*(m32
-        - mQ32)*(m32 - mU32)*(2*m32 - mQ32 - mU32)*Xt*pow2(mQ32 - mU32) - 8*(
-        m32 - mQ32)*(m32 - mU32)*pow3(Xt)*(4*mQ32*mU32 - 2*m32*(mQ32 + mU32) +
-        2*pow4(m3) - pow4(mQ3) - pow4(mU3)) - 2*m3*pow2(mQ32 - mU32)*pow2(Xt)*(
-        -2*m32*(mQ32 + mU32) + 2*pow4(m3) + pow4(mQ3) + pow4(mU3)) + m3*(2*m32
-        - mQ32 - mU32)*pow4(mQ32 - mU32) + m3*(mQ32 + mU32)*(-2*m32*(mQ32 +
-        mU32) + 2*pow4(m3) + pow4(mQ3) + pow4(mU3))*pow4(Xt) - 4*(m32 - mQ32)*(
-        m32 - mU32)*(mQ32 + mU32)*pow5(Xt)) + m32*pow3(mQ32 - mU32)*(2*m32*(
-        mQ32 + mU32)*pow2(mQ32 - mU32) + pow4(m3)*(2*mQ32*mU32 - 4*pow4(mQ3) -
-        4*pow4(mU3)) + mQ32*mU32*(pow4(mQ3) + pow4(mU3)) + 2*(mQ32 + mU32)*
-        pow6(m3)) + 2*(mQ32 - mU32)*pow4(Xt)*(pow3(mQ32 + mU32)*pow4(m3) + (
-        mQ32 + mU32)*pow4(mQ3)*pow4(mU3) - m32*mQ32*mU32*(4*mQ32*mU32 + pow4(
-        mQ3) + pow4(mU3)) - 2*(mQ32*mU32 + pow4(mQ3) + pow4(mU3))*pow6(m3) + (
-        mQ32 + mU32)*pow8(m3))))/(pow2(mQ3)*pow2(m32 - mQ32)*pow2(mU3)*pow2(m32
-        - mU32)*pow3(mQ32 - mU32)));
-      }
+      case Limits::GENERAL:
+         return eval_regularized(
+            [&] (const std::array<double,3>& m2) {
+               return getDeltaLambdaAlphatAlphasGeneral(m2[0], m2[1], m2[2], omitLogs);
+            },
+            std::array<double,3>{p.mq2(2,2), p.mu2(2,2), pow2(p.MG)},
+            std::array<Triple,0>{}, tol_at_as);
       case Limits::MQ3_EQ_MU3:{
          return (-8*(48*(m3 - 2*Xt)*dilog(1 - m32/pow2(mQ3))*pow3(m3)*pow6(mQ3) + 4*log(
         m32/pow2(mQ3))*pow3(m3)*(2*m32*mQ32*Xt*(-6*mQ32 + pow2(Xt)) - 16*pow3(
@@ -3940,6 +3963,248 @@ double ThresholdCalculator::getDeltaLambdaAlphatAlphas(Limits limit, int omitLog
 }
 
 /**
+ * getDeltaLambdaAlphatAlphas2 for general masses (expression for Limits::GENERAL)
+ */
+double ThresholdCalculator::getDeltaLambdaAlphatAlphas2General(double mQ32, double mU32, double m32, double mSq2, int omitLogs) const
+{
+   using himalaya::dilog;
+
+   const double Mst12 = pow2(p.MSt(0));
+   const double MR2 = pow2(p.scale);
+   const double m3 = std::sqrt(m32);
+   const double mU3 = std::sqrt(mU32);
+   const double mQ3 = std::sqrt(mQ32);
+   const double Xt = calcXt();
+   const double lmQ3MR = omitLogs * std::log(Mst12 / MR2) + std::log(mQ32 / Mst12);
+   const double dlatas2Const = 0.;
+   const double z3 = 1.202056903159594;
+   const double Xt4 = xtOrderLambdaAtAs2 < 4 ? 0 : pow4(Xt);
+   const double Xt5 = xtOrderLambdaAtAs2 < 5 ? 0 : pow5(Xt);
+
+   const double logmqQ3 = std::log(mSq2/mQ32);
+   const double logU3Q3 = std::log(mU32/mQ32);
+   const double logm3Q3 = std::log(m32/mQ32);
+
+   return (3*dlatas2Const - 384*lmQ3MR*z3 + (160*lmQ3MR*m32*logmqQ3)/mQ32 +
+     (160*lmQ3MR*m32*logmqQ3)/mU32 - 6096*pow2(lmQ3MR) + (2352*m32*
+     pow2(lmQ3MR))/mQ32 + (2352*m32*pow2(lmQ3MR))/mU32 + (16*(-64*m32 + 207*
+     (mQ32 - mU32))*logU3Q3*pow2(lmQ3MR))/(mQ32 - mU32) + (160*
+     lmQ3MR*m32*(mQ32 + mU32)*Xt4*logmqQ3)/(mQ32*mU32*pow2(mQ32 -
+     mU32)) + 2208*pow3(lmQ3MR) - (256*lmQ3MR*Xt5*pow3(m3))/((m32 - mQ32)*(
+     m32 - mU32)*pow2(mQ32 - mU32)) + (32*lmQ3MR*(-142*m32 + 69*(mQ32 +
+     mU32))*Xt4*dilog(1 - m32/mQ32))/pow3(mQ32 - mU32) + (32*lmQ3MR*(142*m32
+     - 69*(mQ32 + mU32))*Xt4*dilog(1 - m32/mU32))/pow3(mQ32 - mU32) + (320*
+     lmQ3MR*m32*Xt4*logmqQ3*logU3Q3)/pow3(mQ32 - mU32) + (48*(
+     98*m32 + 69*(mQ32 + mU32))*Xt4*logU3Q3*pow2(lmQ3MR))/pow3(mQ32 -
+     mU32) + (64*lmQ3MR*dilog(1 - m32/mQ32)*pow4(m3)*(105*mQ32*mU32 - m32*(
+     27*mQ32 + 101*mU32) + 64*pow4(m3) - 41*pow4(mQ3)))/((mQ32 - mU32)*pow3(
+     m32 - mQ32)) - (256*pow2(lmQ3MR)*pow4(m3))/pow4(mQ3) + (64*lmQ3MR*
+     dilog(1 - m32/mU32)*pow4(m3)*(105*mQ32*mU32 - m32*(101*mQ32 + 27*mU32)
+     + 64*pow4(m3) - 41*pow4(mU3)))/((-mQ32 + mU32)*pow3(m32 - mU32)) - (
+     256*pow2(lmQ3MR)*pow4(m3))/pow4(mU3) + (16*Xt4*pow2(lmQ3MR)*(147*m32*
+     mQ32*mU32*(mQ32 + mU32) - 16*pow2(mQ32 - mU32)*pow4(m3) + 414*pow4(mQ3)
+     *pow4(mU3)))/(pow2(mQ32 - mU32)*pow4(mQ3)*pow4(mU3)) - (128*lmQ3MR*Xt5*
+     pow2(logU3Q3)*(-39*m3*(mQ32 + mU32)*pow4(mU3) + 2*pow3(m3)*(15*
+     mQ32*mU32 + 7*pow4(mU3)) + 8*(mQ32 + 3*mU32)*pow5(m3)))/(pow2(m32 -
+     mU32)*pow4(mQ32 - mU32)) - (128*lmQ3MR*Xt5*logm3Q3*logU3Q3
+     *pow3(m3)*(48*mQ32*mU32*(mQ32 + mU32) + 30*(mQ32 + mU32)*pow4(m3) -
+     m32*(78*mQ32*mU32 + 47*pow4(mQ3) + 47*pow4(mU3)) + 16*pow6(m3)))/(pow2(
+     m32 - mQ32)*pow2(m32 - mU32)*pow3(mQ32 - mU32)) - (256*lmQ3MR*Xt5*
+     logm3Q3*pow3(m3)*(-43*m32*mQ32*mU32*(mQ32 + mU32) + pow4(m3)*(38*
+     mQ32*mU32 - 4*pow4(mQ3) - 4*pow4(mU3)) + 48*pow4(mQ3)*pow4(mU3) + 4*(
+     mQ32 + mU32)*pow6(m3)))/(mQ32*mU32*pow2(m32 - mQ32)*pow2(m32 - mU32)*
+     pow2(mQ32 - mU32)) + (128*lmQ3MR*Xt5*logU3Q3*(78*m3*pow4(mQ3)*
+     pow4(mU3) - pow3(m3)*(53*mU32*pow4(mQ3) + 71*mQ32*pow4(mU3)) + (45*
+     mQ32*mU32 - 23*pow4(mQ3) - 8*pow4(mU3))*pow5(m3) + 8*(3*mQ32 + mU32)*
+     pow7(m3)))/(mQ32*(-m32 + mQ32)*pow2(m32 - mU32)*pow3(mQ32 - mU32)) + (
+     16*lmQ3MR*pow2(logU3Q3)*(pow4(m3)*(519*mQ32*mU32 - 263*pow4(mU3)
+     ) - (239*mQ32 + 81*mU32)*pow6(m3) + 138*(mQ32 - mU32)*pow6(mU3) + m32*(
+     -414*mQ32*pow4(mU3) + 350*pow6(mU3)) + 128*pow8(m3)))/((-mQ32 + mU32)*
+     pow3(m32 - mU32)) + 64*lmQ3MR*Xt*((138*lmQ3MR*m3*logU3Q3)/(mQ32
+     - mU32) + (10*m3*logmqQ3*logU3Q3)/(mQ32 - mU32) - (64*
+     pow3(m3))/(mQ32*mU32) + (32*lmQ3MR*pow3(m3))/(mQ32*mU32) - (8*dilog(1 -
+     m32/mQ32)*(-48*mQ32*pow3(m3) + 47*pow5(m3)))/((mQ32 - mU32)*pow2(m32 -
+     mQ32)) - (8*dilog(1 - m32/mU32)*(-48*mU32*pow3(m3) + 47*pow5(m3)))/((-
+     mQ32 + mU32)*pow2(m32 - mU32)) + (8*logm3Q3*pow5(m3)*(-11*mQ32*
+     mU32*(mQ32 + mU32) - 18*(mQ32 + mU32)*pow4(m3) + 10*m32*(3*mQ32*mU32 +
+     pow4(mQ3) + pow4(mU3)) + 8*pow6(m3)))/(mQ32*mU32*pow2(m32 - mQ32)*pow2(
+     m32 - mU32)) + (m3*pow2(logU3Q3)*((189*mQ32 - 221*mU32)*pow4(m3)
+     + 111*mQ32*pow4(mU3) + m32*(-318*mQ32*mU32 + 382*pow4(mU3)) - 143*pow6(
+     mU3)))/(pow2(m32 - mU32)*pow2(mQ32 - mU32)) + (2*logU3Q3*(-107*
+     m3*pow4(mQ3)*pow4(mU3) + pow3(m3)*(263*mU32*pow4(mQ3) + 124*mQ32*pow4(
+     mU3)) - (289*mQ32*mU32 + 152*pow4(mQ3) + 8*pow4(mU3))*pow5(m3) + (161*
+     mQ32 + 8*mU32)*pow7(m3)))/(mQ32*(-m32 + mQ32)*(mQ32 - mU32)*pow2(m32 -
+     mU32)) - (6*m3*logm3Q3*logU3Q3*(-12*m32*mQ32*mU32*(mQ32 +
+     mU32) - 2*pow4(mQ3)*pow4(mU3) + pow4(m3)*(56*mQ32*mU32 + 11*pow4(mQ3) +
+     11*pow4(mU3)) - 38*(mQ32 + mU32)*pow6(m3) + 24*pow8(m3)))/((mQ32 -
+     mU32)*pow2(m32 - mQ32)*pow2(m32 - mU32))) - (16*lmQ3MR*Xt4*pow2(logU3Q3)*
+     (4*(89*mQ32*mU32 + 8*pow4(mQ3) - 311*pow4(mU3))*pow6(m3) +
+     69*(-4*mQ32*mU32 + pow4(mQ3) - 5*pow4(mU3))*pow6(mU3) + 2*pow4(m3)*(51*
+     mU32*pow4(mQ3) - 310*mQ32*pow4(mU3) + 455*pow6(mU3)) - 16*(7*mQ32 - 23*
+     mU32)*pow8(m3) + m32*(-207*pow4(mQ3)*pow4(mU3) + 652*mQ32*pow6(mU3) +
+     315*pow8(mU3))))/(pow3(m32 - mU32)*pow4(mQ32 - mU32)) + (16*lmQ3MR*
+     logm3Q3*logU3Q3*pow4(m3)*((372*mQ32*mU32 + 454*pow4(mQ3) +
+     454*pow4(mU3))*pow6(m3) + 41*pow4(mU3)*pow6(mQ3) + 41*pow4(mQ3)*pow6(
+     mU3) - pow4(m3)*(273*mU32*pow4(mQ3) + 273*mQ32*pow4(mU3) + 367*pow6(
+     mQ3) + 367*pow6(mU3)) - 320*(mQ32 + mU32)*pow8(m3) - 105*mU32*pow8(mQ3)
+     - 105*mQ32*pow8(mU3) + m32*(-246*pow4(mQ3)*pow4(mU3) + 342*mU32*pow6(
+     mQ3) + 342*mQ32*pow6(mU3) + 101*pow8(mQ3) + 101*pow8(mU3)) + 128*
+     power10(m3)))/((mQ32 - mU32)*pow3(m32 - mQ32)*pow3(m32 - mU32)) + (16*
+     lmQ3MR*m32*Xt4*logm3Q3*logU3Q3*(88*pow12(m3) + 24*pow6(
+     mQ3)*pow6(mU3) + pow6(m3)*(2221*mU32*pow4(mQ3) + 2221*mQ32*pow4(mU3) +
+     567*pow6(mQ3) + 567*pow6(mU3)) - 8*(211*mQ32*mU32 + 110*pow4(mQ3) +
+     110*pow4(mU3))*pow8(m3) - pow4(m3)*(1694*pow4(mQ3)*pow4(mU3) + 952*
+     mU32*pow6(mQ3) + 952*mQ32*pow6(mU3) + 101*pow8(mQ3) + 101*pow8(mU3)) +
+     m32*(353*pow4(mU3)*pow6(mQ3) + 353*pow4(mQ3)*pow6(mU3) + 105*mU32*pow8(
+     mQ3) + 105*mQ32*pow8(mU3)) + 322*(mQ32 + mU32)*power10(m3)))/(pow3(m32
+     - mQ32)*pow3(m32 - mU32)*pow3(mQ32 - mU32)) + (16*lmQ3MR*Xt4*(32*pow12(
+     m3)*pow2(mQ32 - mU32) - 6*m32*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3)*(mQ32*(
+     10*mSq2 - 383*mU32) + 10*mSq2*mU32 + pow4(mQ3) + pow4(mU3)) - 2*mQ32*
+     mU32*(mQ32 + mU32)*(mQ32*(30*mSq2 - 1007*mU32) + 30*mSq2*mU32 + 167*
+     pow4(mQ3) + 167*pow4(mU3))*pow6(m3) + 3*(10*mQ32*(mSq2 - 39*mU32) + 10*
+     mSq2*mU32 + pow4(mQ3) + pow4(mU3))*pow6(mQ3)*pow6(mU3) + mQ32*mU32*
+     pow4(m3)*(2*pow4(mQ3)*(75*mSq2*mU32 - 2269*pow4(mU3)) + (30*mSq2 - 812*
+     mU32)*pow6(mQ3) + 2*mQ32*(75*mSq2*pow4(mU3) - 406*pow6(mU3)) + 3*(10*
+     mSq2 + mU32)*pow6(mU3) + 3*pow8(mQ3)) + pow8(m3)*(10*pow4(mQ3)*(3*mSq2*
+     mU32 - 67*pow4(mU3)) + 611*mU32*pow6(mQ3) + mQ32*(30*mSq2*pow4(mU3) +
+     611*pow6(mU3)) + 32*pow8(mQ3) + 32*pow8(mU3)) - 8*(27*mU32*pow4(mQ3) +
+     27*mQ32*pow4(mU3) + 8*pow6(mQ3) + 8*pow6(mU3))*power10(m3)))/(pow2(m32
+     - mQ32)*pow2(m32 - mU32)*pow2(mQ32 - mU32)*pow4(mQ3)*pow4(mU3)) + (8*
+     lmQ3MR*(64*pow12(m3)*(pow4(mQ3) + pow4(mU3)) - 12*m32*(mQ32 + mU32)*
+     pow4(mQ3)*pow4(mU3)*(10*mSq2*mU32 + mQ32*(10*mSq2 + 147*mU32) + pow4(
+     mQ3) + pow4(mU3)) - 4*mQ32*mU32*(mQ32 + mU32)*(30*mSq2*mU32 + 6*mQ32*(
+     5*mSq2 + 154*mU32) + 167*pow4(mQ3) + 167*pow4(mU3))*pow6(m3) + (6*mU32*
+     (10*mSq2 + mU32) + mQ32*(60*mSq2 + 559*mU32) + 6*pow4(mQ3))*pow6(mQ3)*
+     pow6(mU3) + mQ32*mU32*pow4(m3)*(12*pow4(mQ3)*(25*mSq2*mU32 + 408*pow4(
+     mU3)) + (60*mSq2 + 1829*mU32)*pow6(mQ3) + 6*(10*mSq2 + mU32)*pow6(mU3)
+     + mQ32*(300*mSq2*pow4(mU3) + 1829*pow6(mU3)) + 6*pow8(mQ3)) + pow8(m3)*
+     (pow4(mQ3)*(60*mSq2*mU32 + 3179*pow4(mU3)) + 1350*mU32*pow6(mQ3) + 30*
+     mQ32*(2*mSq2*pow4(mU3) + 45*pow6(mU3)) + 64*pow8(mQ3) + 64*pow8(mU3)) -
+     16*(43*mU32*pow4(mQ3) + 43*mQ32*pow4(mU3) + 8*pow6(mQ3) + 8*pow6(mU3))*
+     power10(m3)))/(pow2(m32 - mQ32)*pow2(m32 - mU32)*pow4(mQ3)*pow4(mU3)) +
+     (16*lmQ3MR*Xt4*logU3Q3*(pow12(m3)*(-784*mQ32*mU32 + 33*pow4(mQ3)
+     - 65*pow4(mU3)) - 2*m32*pow4(mQ3)*(-60*mSq2*mU32 + mQ32*(-90*mSq2 +
+     1773*mU32) + 744*pow4(mQ3) + 1283*pow4(mU3))*pow6(mU3) + mQ32*pow4(m3)*
+     pow4(mU3)*((-180*mSq2 + 3613*mU32)*pow4(mQ3) - 60*mSq2*pow4(mU3) +
+     mQ32*(-360*mSq2*mU32 + 5687*pow4(mU3)) + 1899*pow6(mQ3) + 1209*pow6(
+     mU3)) + pow8(m3)*(-60*pow4(mQ3)*(2*mSq2*mU32 + 21*pow4(mU3)) + 1111*
+     mU32*pow6(mQ3) + mQ32*(-180*mSq2*pow4(mU3) + 75*pow6(mU3)) + 33*pow8(
+     mQ3) - 243*pow8(mU3)) + 12*(37*mQ32 - 5*mSq2 + 106*mU32)*pow6(mQ3)*
+     pow8(mU3) + mU32*pow6(m3)*(3*pow4(mQ3)*(120*mSq2*mU32 - 809*pow4(mU3))
+     + 4*(15*mSq2 - 602*mU32)*pow6(mQ3) + 6*mQ32*(30*mSq2*pow4(mU3) - 389*
+     pow6(mU3)) - 880*pow8(mQ3) + 81*pow8(mU3)) + (557*mU32*pow4(mQ3) + 2*
+     mQ32*(30*mSq2*mU32 + 913*pow4(mU3)) - 66*pow6(mQ3) + 227*pow6(mU3))*
+     power10(m3)))/(mQ32*mU32*pow2(m32 - mQ32)*pow3(m32 - mU32)*pow3(mQ32 -
+     mU32)) + (64*lmQ3MR*pow3(Xt)*(-10*m3*(mQ32 - mU32)*(mQ32 + mU32)*logmqQ3*
+     logU3Q3 - 20*m3*logmqQ3*pow2(mQ32 - mU32) + 4*
+     (mQ32 - mU32)*dilog(1 - m32/mQ32)*(31*m3*(mQ32 + mU32) - 64*pow3(m3)) -
+     2*lmQ3MR*(mQ32 - mU32)*logU3Q3*(69*m3*(mQ32 + mU32) + 32*pow3(
+     m3)) + 4*(mQ32 - mU32)*dilog(1 - m32/mU32)*(-31*m3*(mQ32 + mU32) + 64*
+     pow3(m3)) - (4*lmQ3MR*pow2(mQ32 - mU32)*(69*m3*mQ32*mU32 + 8*(mQ32 +
+     mU32)*pow3(m3)))/(mQ32*mU32) + (4*pow2(mQ32 - mU32)*(193*mQ32*mU32*(
+     mQ32 + mU32)*pow3(m3) - 201*m3*pow4(mQ3)*pow4(mU3) + (-185*mQ32*mU32 +
+     16*pow4(mQ3) + 16*pow4(mU3))*pow5(m3) - 16*(mQ32 + mU32)*pow7(m3)))/(
+     mQ32*(-m32 + mQ32)*(m32 - mU32)*mU32) - (4*m3*(mQ32 - mU32)*logU3Q3*(
+     (101*mQ32*mU32 + 44*pow4(mQ3) + 8*pow4(mU3))*pow6(m3) - 53*pow4(
+     mU3)*pow6(mQ3) - 180*pow4(mQ3)*pow6(mU3) - pow4(m3)*(224*mU32*pow4(mQ3)
+     + 332*mQ32*pow4(mU3) + 71*pow6(mQ3) + 8*pow6(mU3)) + m32*(376*pow4(mQ3)
+     *pow4(mU3) + 116*mU32*pow6(mQ3) + 191*mQ32*pow6(mU3)) + 32*mQ32*pow8(
+     m3)))/(mQ32*(-m32 + mQ32)*pow2(m32 - mU32)) + (m3*pow2(logU3Q3)*
+     (-251*pow4(mQ3)*pow4(mU3) + pow4(m3)*(-256*mQ32*mU32 - 47*pow4(mQ3) +
+     431*pow4(mU3)) + 128*(mQ32 - mU32)*pow6(m3) + m32*(310*mU32*pow4(mQ3) -
+     240*mQ32*pow4(mU3) - 326*pow6(mU3)) + 376*mQ32*pow6(mU3) + 3*pow8(mU3))
+     )/pow2(m32 - mU32) - (4*m3*(mQ32 - mU32)*logm3Q3*logU3Q3*(
+     3*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3) + 4*(112*mQ32*mU32 + 9*pow4(mQ3) +
+     9*pow4(mU3))*pow6(m3) + pow4(m3)*(-220*mU32*pow4(mQ3) - 220*mQ32*pow4(
+     mU3) + 54*pow6(mQ3) + 54*pow6(mU3)) - 18*m32*(-10*pow4(mQ3)*pow4(mU3) +
+     3*mU32*pow6(mQ3) + 3*mQ32*pow6(mU3)) - 181*(mQ32 + mU32)*pow8(m3) + 96*
+     power10(m3)))/(pow2(m32 - mQ32)*pow2(m32 - mU32)) - (4*m3*logm3Q3
+     *pow2(mQ32 - mU32)*(5*m32*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3) + 6*pow6(
+     mQ3)*pow6(mU3) + pow6(m3)*(47*mU32*pow4(mQ3) + 47*mQ32*pow4(mU3) + 24*
+     pow6(mQ3) + 24*pow6(mU3)) - pow4(m3)*(28*pow4(mQ3)*pow4(mU3) + 27*mU32*
+     pow6(mQ3) + 27*mQ32*pow6(mU3)) - 4*(7*mQ32*mU32 + 10*pow4(mQ3) + 10*
+     pow4(mU3))*pow8(m3) + 16*(mQ32 + mU32)*power10(m3)))/(mQ32*mU32*pow2(
+     m32 - mQ32)*pow2(m32 - mU32))))/pow4(mQ32 - mU32) + (32*lmQ3MR*m32*Xt4*
+     logm3Q3*(16*pow14(m3)*pow2(mQ32 - mU32) + pow4(m3)*pow4(mQ3)*
+     pow4(mU3)*(89*mU32*pow4(mQ3) + 89*mQ32*pow4(mU3) - 184*pow6(mQ3) - 184*
+     pow6(mU3)) + 2*m32*(49*mQ32*mU32 + 69*pow4(mQ3) + 69*pow4(mU3))*pow6(
+     mQ3)*pow6(mU3) - 3*pow12(m3)*(15*mU32*pow4(mQ3) + 15*mQ32*pow4(mU3) +
+     16*pow6(mQ3) + 16*pow6(mU3)) - 75*(mQ32 + mU32)*pow8(mQ3)*pow8(mU3) +
+     mQ32*mU32*pow6(m3)*(-692*pow4(mQ3)*pow4(mU3) + 219*mU32*pow6(mQ3) +
+     219*mQ32*pow6(mU3) + 133*pow8(mQ3) + 133*pow8(mU3)) + (-192*pow4(mQ3)*
+     pow4(mU3) + 311*mU32*pow6(mQ3) + 311*mQ32*pow6(mU3) + 48*pow8(mQ3) +
+     48*pow8(mU3))*power10(m3) - pow8(m3)*(-190*pow4(mU3)*pow6(mQ3) - 190*
+     pow4(mQ3)*pow6(mU3) + 367*mU32*pow8(mQ3) + 367*mQ32*pow8(mU3) + 16*
+     power10(mQ3) + 16*power10(mU3))))/(pow2(mQ32 - mU32)*pow3(-m32 + mQ32)*
+     pow3(m32 - mU32)*pow4(mQ3)*pow4(mU3)) - (16*lmQ3MR*m32*logm3Q3*(-
+     32*pow14(m3)*(pow4(mQ3) + pow4(mU3)) + 3*m32*(-24*mQ32*mU32 + 23*pow4(
+     mQ3) + 23*pow4(mU3))*pow6(mQ3)*pow6(mU3) + pow12(m3)*(346*mU32*pow4(
+     mQ3) + 346*mQ32*pow4(mU3) + 96*pow6(mQ3) + 96*pow6(mU3)) + pow4(m3)*
+     pow4(mQ3)*pow4(mU3)*(-155*mU32*pow4(mQ3) - 155*mQ32*pow4(mU3) + 237*
+     pow6(mQ3) + 237*pow6(mU3)) + 12*(mQ32 + mU32)*pow8(mQ3)*pow8(mU3) -
+     mQ32*mU32*pow6(m3)*(-318*pow4(mQ3)*pow4(mU3) + 739*mU32*pow6(mQ3) +
+     739*mQ32*pow6(mU3) + 330*pow8(mQ3) + 330*pow8(mU3)) - 2*(285*pow4(mQ3)*
+     pow4(mU3) + 503*mU32*pow6(mQ3) + 503*mQ32*pow6(mU3) + 48*pow8(mQ3) +
+     48*pow8(mU3))*power10(m3) + pow8(m3)*(738*pow4(mU3)*pow6(mQ3) + 738*
+     pow4(mQ3)*pow6(mU3) + 990*mU32*pow8(mQ3) + 990*mQ32*pow8(mU3) + 32*
+     power10(mQ3) + 32*power10(mU3))))/(pow3(-m32 + mQ32)*pow3(m32 - mU32)*
+     pow4(mQ3)*pow4(mU3)) + (16*lmQ3MR*logU3Q3*(pow12(m3)*(96*mQ32*
+     mU32 + 33*pow4(mQ3) - pow4(mU3)) + mQ32*pow4(m3)*pow4(mU3)*(1491*mU32*
+     pow4(mQ3) - 2180*mQ32*pow4(mU3) + 1843*pow6(mQ3) - 514*pow6(mU3)) +
+     pow8(m3)*(990*pow4(mQ3)*pow4(mU3) + 2083*mU32*pow6(mQ3) - 1775*mQ32*
+     pow6(mU3) + 33*pow8(mQ3) - 51*pow8(mU3)) + 381*(mQ32 - mU32)*pow6(mQ3)*
+     pow8(mU3) + (-1233*mU32*pow4(mQ3) + 624*mQ32*pow4(mU3) - 66*pow6(mQ3) +
+     35*pow6(mU3))*power10(m3) + pow6(m3)*(-3472*pow4(mU3)*pow6(mQ3) + 1568*
+     pow4(mQ3)*pow6(mU3) - 942*mU32*pow8(mQ3) + 1549*mQ32*pow8(mU3) + 17*
+     power10(mU3)) + m32*(-1295*pow6(mU3)*pow8(mQ3) + 285*pow6(mQ3)*pow8(
+     mU3) + 882*pow4(mQ3)*power10(mU3))))/(mQ32*(mQ32 - mU32)*mU32*pow2(m32
+     - mQ32)*pow3(m32 - mU32)) + 32*lmQ3MR*pow2(Xt)*((118*m32)/(mQ32*mU32) -
+     (3*(-8*m32 + mQ32 + 10*mSq2 + mU32))/(mQ32*mU32) - (10*m32*logmqQ3)/
+     (mQ32*mU32) - (768*m32)/pow2(mQ32 - mU32) - (192*m32*(-2*m32 +
+     mQ32 + mU32)*dilog(1 - m32/mQ32))/pow3(mQ32 - mU32) + (192*m32*(-2*m32
+     + mQ32 + mU32)*dilog(1 - m32/mU32))/pow3(mQ32 - mU32) + (3*lmQ3MR*
+     logU3Q3*(32*m32*(mQ32 + mU32) - 69*pow2(mQ32 - mU32)))/pow3(mQ32 -
+     mU32) + (32*(2*m32*mU32 - 3*pow4(m3)))/(mQ32*mU32*(-m32 + mU32)) - (64*
+     pow4(m3))/(mU32*pow4(mQ3)) + (4*(8*m32 - 9*mQ32)*(m32 - mQ32 - mU32)*
+     pow4(m3))/((m32 - mQ32)*(m32 - mU32)*mU32*pow4(mQ3)) - (32*pow4(m3))/(
+     mQ32*pow4(mU3)) + (-46*m32*mQ32*mU32 + 62*(mQ32 + mU32)*pow4(m3) - 78*
+     pow6(m3))/(mQ32*(-m32 + mQ32)*(m32 - mU32)*mU32) + (lmQ3MR*m32*(16*m32*
+     (mQ32 + mU32) - (3*(-162*pow4(mQ3)*pow4(mU3) + 49*mU32*pow6(mQ3) + 49*
+     mQ32*pow6(mU3)))/pow2(mQ32 - mU32)))/(pow4(mQ3)*pow4(mU3)) + (pow2(
+     logU3Q3)*((364*mQ32*mU32 + 37*pow4(mQ3) + 751*pow4(mU3))*pow6(m3) -
+     138*(-3*mQ32*mU32 + pow4(mQ3) + 2*pow4(mU3))*pow6(mU3) - 3*pow4(m3)*(
+     103*mU32*pow4(mQ3) - 88*mQ32*pow4(mU3) + 241*pow6(mU3)) - 128*(mQ32 +
+     5*mU32)*pow8(m3) + m32*(414*pow4(mQ3)*pow4(mU3) - 922*mQ32*pow6(mU3) +
+     700*pow8(mU3)) + 192*power10(m3)))/(pow3(m32 - mU32)*pow3(-mQ32 + mU32)
+     ) + (2*m32*logm3Q3*(117*m32*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3) -
+     6*pow6(mQ3)*pow6(mU3) + 2*pow6(m3)*(141*mU32*pow4(mQ3) + 141*mQ32*pow4(
+     mU3) + 8*pow6(mQ3) + 8*pow6(mU3)) - pow4(m3)*(353*pow4(mQ3)*pow4(mU3) +
+     133*mU32*pow6(mQ3) + 133*mQ32*pow6(mU3)) - (173*mQ32*mU32 + 32*pow4(
+     mQ3) + 32*pow4(mU3))*pow8(m3) + 16*(mQ32 + mU32)*power10(m3)))/(pow2(
+     m32 - mQ32)*pow2(m32 - mU32)*pow4(mQ3)*pow4(mU3)) - (logU3Q3*(-
+     450*pow2(mQ32 - mU32)*pow6(mQ3)*pow6(mU3) + 2*m32*pow4(mQ3)*pow4(mU3)*(
+     -653*mU32*pow4(mQ3) - 53*mQ32*pow4(mU3) + 613*pow6(mQ3) + 477*pow6(mU3)
+     ) - 2*pow8(m3)*(-98*pow4(mQ3)*pow4(mU3) + 551*mU32*pow6(mQ3) + 1099*
+     mQ32*pow6(mU3) + 33*pow8(mQ3) - 49*pow8(mU3)) - mQ32*mU32*pow4(m3)*(-
+     2316*pow4(mQ3)*pow4(mU3) + 1310*mU32*pow6(mQ3) + 2810*mQ32*pow6(mU3) +
+     817*pow8(mQ3) + 451*pow8(mU3)) + (93*mU32*pow4(mQ3) + 675*mQ32*pow4(
+     mU3) + 33*pow6(mQ3) - 33*pow6(mU3))*power10(m3) + pow6(m3)*(-803*pow4(
+     mU3)*pow6(mQ3) + 1695*pow4(mQ3)*pow6(mU3) + 1830*mU32*pow8(mQ3) + 1902*
+     mQ32*pow8(mU3) + 33*power10(mQ3) - 49*power10(mU3))))/(mQ32*mU32*pow2(
+     m32 - mQ32)*pow2(m32 - mU32)*pow3(mQ32 - mU32)) + (logm3Q3*logU3Q3*
+     pow4(m3)*(384*pow12(m3) + 24*pow6(m3)*(-177*mU32*pow4(mQ3) -
+     177*mQ32*pow4(mU3) + 17*pow6(mQ3) + 17*pow6(mU3)) + (4244*mQ32*mU32 +
+     758*pow4(mQ3) + 758*pow4(mU3))*pow8(m3) + pow4(m3)*(5262*pow4(mQ3)*
+     pow4(mU3) + 744*mU32*pow6(mQ3) + 744*mQ32*pow6(mU3) - 495*pow8(mQ3) -
+     495*pow8(mU3)) + 3*mQ32*mU32*(186*pow4(mQ3)*pow4(mU3) + 6*mU32*pow6(
+     mQ3) + 6*mQ32*pow6(mU3) - 35*pow8(mQ3) - 35*pow8(mU3)) - 1152*(mQ32 +
+     mU32)*power10(m3) + m32*(-1750*pow4(mU3)*pow6(mQ3) - 1750*pow4(mQ3)*
+     pow6(mU3) + 497*mU32*pow8(mQ3) + 497*mQ32*pow8(mU3) + 101*power10(mQ3)
+     + 101*power10(mU3))))/(pow3(m32 - mQ32)*pow3(m32 - mU32)*pow3(mQ32 -
+     mU32))))/3.;
+}
+
+/**
  * Returns delta lambda_atas2 in the MSbar scheme for a given mass limit
  * @param limit an integer key for a mass limit
  * @param omitLogs an integer key to omit all mu terms
@@ -3968,230 +4233,13 @@ double ThresholdCalculator::getDeltaLambdaAlphatAlphas2(Limits limit, int omitLo
       limit = Limits::MQ3_EQ_MU3_EQ_M3;
 
    switch (limit) {
-      case Limits::GENERAL: {
-         const double logmqQ3 = std::log(msq2/mQ32);
-         const double logU3Q3 = std::log(mU32/mQ32);
-         const double logm3Q3 = std::log(m32/mQ32);
-
-      return (3*dlatas2Const - 384*lmQ3MR*z3 + (160*lmQ3MR*m32*logmqQ3)/mQ32 +
-        (160*lmQ3MR*m32*logmqQ3)/mU32 - 6096*pow2(lmQ3MR) + (2352*m32*
-        pow2(lmQ3MR))/mQ32 + (2352*m32*pow2(lmQ3MR))/mU32 + (16*(-64*m32 + 207*
-        (mQ32 - mU32))*logU3Q3*pow2(lmQ3MR))/(mQ32 - mU32) + (160*
-        lmQ3MR*m32*(mQ32 + mU32)*Xt4*logmqQ3)/(mQ32*mU32*pow2(mQ32 -
-        mU32)) + 2208*pow3(lmQ3MR) - (256*lmQ3MR*Xt5*pow3(m3))/((m32 - mQ32)*(
-        m32 - mU32)*pow2(mQ32 - mU32)) + (32*lmQ3MR*(-142*m32 + 69*(mQ32 +
-        mU32))*Xt4*dilog(1 - m32/mQ32))/pow3(mQ32 - mU32) + (32*lmQ3MR*(142*m32
-        - 69*(mQ32 + mU32))*Xt4*dilog(1 - m32/mU32))/pow3(mQ32 - mU32) + (320*
-        lmQ3MR*m32*Xt4*logmqQ3*logU3Q3)/pow3(mQ32 - mU32) + (48*(
-        98*m32 + 69*(mQ32 + mU32))*Xt4*logU3Q3*pow2(lmQ3MR))/pow3(mQ32 -
-        mU32) + (64*lmQ3MR*dilog(1 - m32/mQ32)*pow4(m3)*(105*mQ32*mU32 - m32*(
-        27*mQ32 + 101*mU32) + 64*pow4(m3) - 41*pow4(mQ3)))/((mQ32 - mU32)*pow3(
-        m32 - mQ32)) - (256*pow2(lmQ3MR)*pow4(m3))/pow4(mQ3) + (64*lmQ3MR*
-        dilog(1 - m32/mU32)*pow4(m3)*(105*mQ32*mU32 - m32*(101*mQ32 + 27*mU32)
-        + 64*pow4(m3) - 41*pow4(mU3)))/((-mQ32 + mU32)*pow3(m32 - mU32)) - (
-        256*pow2(lmQ3MR)*pow4(m3))/pow4(mU3) + (16*Xt4*pow2(lmQ3MR)*(147*m32*
-        mQ32*mU32*(mQ32 + mU32) - 16*pow2(mQ32 - mU32)*pow4(m3) + 414*pow4(mQ3)
-        *pow4(mU3)))/(pow2(mQ32 - mU32)*pow4(mQ3)*pow4(mU3)) - (128*lmQ3MR*Xt5*
-        pow2(logU3Q3)*(-39*m3*(mQ32 + mU32)*pow4(mU3) + 2*pow3(m3)*(15*
-        mQ32*mU32 + 7*pow4(mU3)) + 8*(mQ32 + 3*mU32)*pow5(m3)))/(pow2(m32 -
-        mU32)*pow4(mQ32 - mU32)) - (128*lmQ3MR*Xt5*logm3Q3*logU3Q3
-        *pow3(m3)*(48*mQ32*mU32*(mQ32 + mU32) + 30*(mQ32 + mU32)*pow4(m3) -
-        m32*(78*mQ32*mU32 + 47*pow4(mQ3) + 47*pow4(mU3)) + 16*pow6(m3)))/(pow2(
-        m32 - mQ32)*pow2(m32 - mU32)*pow3(mQ32 - mU32)) - (256*lmQ3MR*Xt5*
-        logm3Q3*pow3(m3)*(-43*m32*mQ32*mU32*(mQ32 + mU32) + pow4(m3)*(38*
-        mQ32*mU32 - 4*pow4(mQ3) - 4*pow4(mU3)) + 48*pow4(mQ3)*pow4(mU3) + 4*(
-        mQ32 + mU32)*pow6(m3)))/(mQ32*mU32*pow2(m32 - mQ32)*pow2(m32 - mU32)*
-        pow2(mQ32 - mU32)) + (128*lmQ3MR*Xt5*logU3Q3*(78*m3*pow4(mQ3)*
-        pow4(mU3) - pow3(m3)*(53*mU32*pow4(mQ3) + 71*mQ32*pow4(mU3)) + (45*
-        mQ32*mU32 - 23*pow4(mQ3) - 8*pow4(mU3))*pow5(m3) + 8*(3*mQ32 + mU32)*
-        pow7(m3)))/(mQ32*(-m32 + mQ32)*pow2(m32 - mU32)*pow3(mQ32 - mU32)) + (
-        16*lmQ3MR*pow2(logU3Q3)*(pow4(m3)*(519*mQ32*mU32 - 263*pow4(mU3)
-        ) - (239*mQ32 + 81*mU32)*pow6(m3) + 138*(mQ32 - mU32)*pow6(mU3) + m32*(
-        -414*mQ32*pow4(mU3) + 350*pow6(mU3)) + 128*pow8(m3)))/((-mQ32 + mU32)*
-        pow3(m32 - mU32)) + 64*lmQ3MR*Xt*((138*lmQ3MR*m3*logU3Q3)/(mQ32
-        - mU32) + (10*m3*logmqQ3*logU3Q3)/(mQ32 - mU32) - (64*
-        pow3(m3))/(mQ32*mU32) + (32*lmQ3MR*pow3(m3))/(mQ32*mU32) - (8*dilog(1 -
-        m32/mQ32)*(-48*mQ32*pow3(m3) + 47*pow5(m3)))/((mQ32 - mU32)*pow2(m32 -
-        mQ32)) - (8*dilog(1 - m32/mU32)*(-48*mU32*pow3(m3) + 47*pow5(m3)))/((-
-        mQ32 + mU32)*pow2(m32 - mU32)) + (8*logm3Q3*pow5(m3)*(-11*mQ32*
-        mU32*(mQ32 + mU32) - 18*(mQ32 + mU32)*pow4(m3) + 10*m32*(3*mQ32*mU32 +
-        pow4(mQ3) + pow4(mU3)) + 8*pow6(m3)))/(mQ32*mU32*pow2(m32 - mQ32)*pow2(
-        m32 - mU32)) + (m3*pow2(logU3Q3)*((189*mQ32 - 221*mU32)*pow4(m3)
-        + 111*mQ32*pow4(mU3) + m32*(-318*mQ32*mU32 + 382*pow4(mU3)) - 143*pow6(
-        mU3)))/(pow2(m32 - mU32)*pow2(mQ32 - mU32)) + (2*logU3Q3*(-107*
-        m3*pow4(mQ3)*pow4(mU3) + pow3(m3)*(263*mU32*pow4(mQ3) + 124*mQ32*pow4(
-        mU3)) - (289*mQ32*mU32 + 152*pow4(mQ3) + 8*pow4(mU3))*pow5(m3) + (161*
-        mQ32 + 8*mU32)*pow7(m3)))/(mQ32*(-m32 + mQ32)*(mQ32 - mU32)*pow2(m32 -
-        mU32)) - (6*m3*logm3Q3*logU3Q3*(-12*m32*mQ32*mU32*(mQ32 +
-        mU32) - 2*pow4(mQ3)*pow4(mU3) + pow4(m3)*(56*mQ32*mU32 + 11*pow4(mQ3) +
-        11*pow4(mU3)) - 38*(mQ32 + mU32)*pow6(m3) + 24*pow8(m3)))/((mQ32 -
-        mU32)*pow2(m32 - mQ32)*pow2(m32 - mU32))) - (16*lmQ3MR*Xt4*pow2(logU3Q3)*
-        (4*(89*mQ32*mU32 + 8*pow4(mQ3) - 311*pow4(mU3))*pow6(m3) +
-        69*(-4*mQ32*mU32 + pow4(mQ3) - 5*pow4(mU3))*pow6(mU3) + 2*pow4(m3)*(51*
-        mU32*pow4(mQ3) - 310*mQ32*pow4(mU3) + 455*pow6(mU3)) - 16*(7*mQ32 - 23*
-        mU32)*pow8(m3) + m32*(-207*pow4(mQ3)*pow4(mU3) + 652*mQ32*pow6(mU3) +
-        315*pow8(mU3))))/(pow3(m32 - mU32)*pow4(mQ32 - mU32)) + (16*lmQ3MR*
-        logm3Q3*logU3Q3*pow4(m3)*((372*mQ32*mU32 + 454*pow4(mQ3) +
-        454*pow4(mU3))*pow6(m3) + 41*pow4(mU3)*pow6(mQ3) + 41*pow4(mQ3)*pow6(
-        mU3) - pow4(m3)*(273*mU32*pow4(mQ3) + 273*mQ32*pow4(mU3) + 367*pow6(
-        mQ3) + 367*pow6(mU3)) - 320*(mQ32 + mU32)*pow8(m3) - 105*mU32*pow8(mQ3)
-        - 105*mQ32*pow8(mU3) + m32*(-246*pow4(mQ3)*pow4(mU3) + 342*mU32*pow6(
-        mQ3) + 342*mQ32*pow6(mU3) + 101*pow8(mQ3) + 101*pow8(mU3)) + 128*
-        power10(m3)))/((mQ32 - mU32)*pow3(m32 - mQ32)*pow3(m32 - mU32)) + (16*
-        lmQ3MR*m32*Xt4*logm3Q3*logU3Q3*(88*pow12(m3) + 24*pow6(
-        mQ3)*pow6(mU3) + pow6(m3)*(2221*mU32*pow4(mQ3) + 2221*mQ32*pow4(mU3) +
-        567*pow6(mQ3) + 567*pow6(mU3)) - 8*(211*mQ32*mU32 + 110*pow4(mQ3) +
-        110*pow4(mU3))*pow8(m3) - pow4(m3)*(1694*pow4(mQ3)*pow4(mU3) + 952*
-        mU32*pow6(mQ3) + 952*mQ32*pow6(mU3) + 101*pow8(mQ3) + 101*pow8(mU3)) +
-        m32*(353*pow4(mU3)*pow6(mQ3) + 353*pow4(mQ3)*pow6(mU3) + 105*mU32*pow8(
-        mQ3) + 105*mQ32*pow8(mU3)) + 322*(mQ32 + mU32)*power10(m3)))/(pow3(m32
-        - mQ32)*pow3(m32 - mU32)*pow3(mQ32 - mU32)) + (16*lmQ3MR*Xt4*(32*pow12(
-        m3)*pow2(mQ32 - mU32) - 6*m32*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3)*(mQ32*(
-        10*msq2 - 383*mU32) + 10*msq2*mU32 + pow4(mQ3) + pow4(mU3)) - 2*mQ32*
-        mU32*(mQ32 + mU32)*(mQ32*(30*msq2 - 1007*mU32) + 30*msq2*mU32 + 167*
-        pow4(mQ3) + 167*pow4(mU3))*pow6(m3) + 3*(10*mQ32*(msq2 - 39*mU32) + 10*
-        msq2*mU32 + pow4(mQ3) + pow4(mU3))*pow6(mQ3)*pow6(mU3) + mQ32*mU32*
-        pow4(m3)*(2*pow4(mQ3)*(75*msq2*mU32 - 2269*pow4(mU3)) + (30*msq2 - 812*
-        mU32)*pow6(mQ3) + 2*mQ32*(75*msq2*pow4(mU3) - 406*pow6(mU3)) + 3*(10*
-        msq2 + mU32)*pow6(mU3) + 3*pow8(mQ3)) + pow8(m3)*(10*pow4(mQ3)*(3*msq2*
-        mU32 - 67*pow4(mU3)) + 611*mU32*pow6(mQ3) + mQ32*(30*msq2*pow4(mU3) +
-        611*pow6(mU3)) + 32*pow8(mQ3) + 32*pow8(mU3)) - 8*(27*mU32*pow4(mQ3) +
-        27*mQ32*pow4(mU3) + 8*pow6(mQ3) + 8*pow6(mU3))*power10(m3)))/(pow2(m32
-        - mQ32)*pow2(m32 - mU32)*pow2(mQ32 - mU32)*pow4(mQ3)*pow4(mU3)) + (8*
-        lmQ3MR*(64*pow12(m3)*(pow4(mQ3) + pow4(mU3)) - 12*m32*(mQ32 + mU32)*
-        pow4(mQ3)*pow4(mU3)*(10*msq2*mU32 + mQ32*(10*msq2 + 147*mU32) + pow4(
-        mQ3) + pow4(mU3)) - 4*mQ32*mU32*(mQ32 + mU32)*(30*msq2*mU32 + 6*mQ32*(
-        5*msq2 + 154*mU32) + 167*pow4(mQ3) + 167*pow4(mU3))*pow6(m3) + (6*mU32*
-        (10*msq2 + mU32) + mQ32*(60*msq2 + 559*mU32) + 6*pow4(mQ3))*pow6(mQ3)*
-        pow6(mU3) + mQ32*mU32*pow4(m3)*(12*pow4(mQ3)*(25*msq2*mU32 + 408*pow4(
-        mU3)) + (60*msq2 + 1829*mU32)*pow6(mQ3) + 6*(10*msq2 + mU32)*pow6(mU3)
-        + mQ32*(300*msq2*pow4(mU3) + 1829*pow6(mU3)) + 6*pow8(mQ3)) + pow8(m3)*
-        (pow4(mQ3)*(60*msq2*mU32 + 3179*pow4(mU3)) + 1350*mU32*pow6(mQ3) + 30*
-        mQ32*(2*msq2*pow4(mU3) + 45*pow6(mU3)) + 64*pow8(mQ3) + 64*pow8(mU3)) -
-        16*(43*mU32*pow4(mQ3) + 43*mQ32*pow4(mU3) + 8*pow6(mQ3) + 8*pow6(mU3))*
-        power10(m3)))/(pow2(m32 - mQ32)*pow2(m32 - mU32)*pow4(mQ3)*pow4(mU3)) +
-        (16*lmQ3MR*Xt4*logU3Q3*(pow12(m3)*(-784*mQ32*mU32 + 33*pow4(mQ3)
-        - 65*pow4(mU3)) - 2*m32*pow4(mQ3)*(-60*msq2*mU32 + mQ32*(-90*msq2 +
-        1773*mU32) + 744*pow4(mQ3) + 1283*pow4(mU3))*pow6(mU3) + mQ32*pow4(m3)*
-        pow4(mU3)*((-180*msq2 + 3613*mU32)*pow4(mQ3) - 60*msq2*pow4(mU3) +
-        mQ32*(-360*msq2*mU32 + 5687*pow4(mU3)) + 1899*pow6(mQ3) + 1209*pow6(
-        mU3)) + pow8(m3)*(-60*pow4(mQ3)*(2*msq2*mU32 + 21*pow4(mU3)) + 1111*
-        mU32*pow6(mQ3) + mQ32*(-180*msq2*pow4(mU3) + 75*pow6(mU3)) + 33*pow8(
-        mQ3) - 243*pow8(mU3)) + 12*(37*mQ32 - 5*msq2 + 106*mU32)*pow6(mQ3)*
-        pow8(mU3) + mU32*pow6(m3)*(3*pow4(mQ3)*(120*msq2*mU32 - 809*pow4(mU3))
-        + 4*(15*msq2 - 602*mU32)*pow6(mQ3) + 6*mQ32*(30*msq2*pow4(mU3) - 389*
-        pow6(mU3)) - 880*pow8(mQ3) + 81*pow8(mU3)) + (557*mU32*pow4(mQ3) + 2*
-        mQ32*(30*msq2*mU32 + 913*pow4(mU3)) - 66*pow6(mQ3) + 227*pow6(mU3))*
-        power10(m3)))/(mQ32*mU32*pow2(m32 - mQ32)*pow3(m32 - mU32)*pow3(mQ32 -
-        mU32)) + (64*lmQ3MR*pow3(Xt)*(-10*m3*(mQ32 - mU32)*(mQ32 + mU32)*logmqQ3*
-        logU3Q3 - 20*m3*logmqQ3*pow2(mQ32 - mU32) + 4*
-        (mQ32 - mU32)*dilog(1 - m32/mQ32)*(31*m3*(mQ32 + mU32) - 64*pow3(m3)) -
-        2*lmQ3MR*(mQ32 - mU32)*logU3Q3*(69*m3*(mQ32 + mU32) + 32*pow3(
-        m3)) + 4*(mQ32 - mU32)*dilog(1 - m32/mU32)*(-31*m3*(mQ32 + mU32) + 64*
-        pow3(m3)) - (4*lmQ3MR*pow2(mQ32 - mU32)*(69*m3*mQ32*mU32 + 8*(mQ32 +
-        mU32)*pow3(m3)))/(mQ32*mU32) + (4*pow2(mQ32 - mU32)*(193*mQ32*mU32*(
-        mQ32 + mU32)*pow3(m3) - 201*m3*pow4(mQ3)*pow4(mU3) + (-185*mQ32*mU32 +
-        16*pow4(mQ3) + 16*pow4(mU3))*pow5(m3) - 16*(mQ32 + mU32)*pow7(m3)))/(
-        mQ32*(-m32 + mQ32)*(m32 - mU32)*mU32) - (4*m3*(mQ32 - mU32)*logU3Q3*(
-        (101*mQ32*mU32 + 44*pow4(mQ3) + 8*pow4(mU3))*pow6(m3) - 53*pow4(
-        mU3)*pow6(mQ3) - 180*pow4(mQ3)*pow6(mU3) - pow4(m3)*(224*mU32*pow4(mQ3)
-        + 332*mQ32*pow4(mU3) + 71*pow6(mQ3) + 8*pow6(mU3)) + m32*(376*pow4(mQ3)
-        *pow4(mU3) + 116*mU32*pow6(mQ3) + 191*mQ32*pow6(mU3)) + 32*mQ32*pow8(
-        m3)))/(mQ32*(-m32 + mQ32)*pow2(m32 - mU32)) + (m3*pow2(logU3Q3)*
-        (-251*pow4(mQ3)*pow4(mU3) + pow4(m3)*(-256*mQ32*mU32 - 47*pow4(mQ3) +
-        431*pow4(mU3)) + 128*(mQ32 - mU32)*pow6(m3) + m32*(310*mU32*pow4(mQ3) -
-        240*mQ32*pow4(mU3) - 326*pow6(mU3)) + 376*mQ32*pow6(mU3) + 3*pow8(mU3))
-        )/pow2(m32 - mU32) - (4*m3*(mQ32 - mU32)*logm3Q3*logU3Q3*(
-        3*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3) + 4*(112*mQ32*mU32 + 9*pow4(mQ3) +
-        9*pow4(mU3))*pow6(m3) + pow4(m3)*(-220*mU32*pow4(mQ3) - 220*mQ32*pow4(
-        mU3) + 54*pow6(mQ3) + 54*pow6(mU3)) - 18*m32*(-10*pow4(mQ3)*pow4(mU3) +
-        3*mU32*pow6(mQ3) + 3*mQ32*pow6(mU3)) - 181*(mQ32 + mU32)*pow8(m3) + 96*
-        power10(m3)))/(pow2(m32 - mQ32)*pow2(m32 - mU32)) - (4*m3*logm3Q3
-        *pow2(mQ32 - mU32)*(5*m32*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3) + 6*pow6(
-        mQ3)*pow6(mU3) + pow6(m3)*(47*mU32*pow4(mQ3) + 47*mQ32*pow4(mU3) + 24*
-        pow6(mQ3) + 24*pow6(mU3)) - pow4(m3)*(28*pow4(mQ3)*pow4(mU3) + 27*mU32*
-        pow6(mQ3) + 27*mQ32*pow6(mU3)) - 4*(7*mQ32*mU32 + 10*pow4(mQ3) + 10*
-        pow4(mU3))*pow8(m3) + 16*(mQ32 + mU32)*power10(m3)))/(mQ32*mU32*pow2(
-        m32 - mQ32)*pow2(m32 - mU32))))/pow4(mQ32 - mU32) + (32*lmQ3MR*m32*Xt4*
-        logm3Q3*(16*pow14(m3)*pow2(mQ32 - mU32) + pow4(m3)*pow4(mQ3)*
-        pow4(mU3)*(89*mU32*pow4(mQ3) + 89*mQ32*pow4(mU3) - 184*pow6(mQ3) - 184*
-        pow6(mU3)) + 2*m32*(49*mQ32*mU32 + 69*pow4(mQ3) + 69*pow4(mU3))*pow6(
-        mQ3)*pow6(mU3) - 3*pow12(m3)*(15*mU32*pow4(mQ3) + 15*mQ32*pow4(mU3) +
-        16*pow6(mQ3) + 16*pow6(mU3)) - 75*(mQ32 + mU32)*pow8(mQ3)*pow8(mU3) +
-        mQ32*mU32*pow6(m3)*(-692*pow4(mQ3)*pow4(mU3) + 219*mU32*pow6(mQ3) +
-        219*mQ32*pow6(mU3) + 133*pow8(mQ3) + 133*pow8(mU3)) + (-192*pow4(mQ3)*
-        pow4(mU3) + 311*mU32*pow6(mQ3) + 311*mQ32*pow6(mU3) + 48*pow8(mQ3) +
-        48*pow8(mU3))*power10(m3) - pow8(m3)*(-190*pow4(mU3)*pow6(mQ3) - 190*
-        pow4(mQ3)*pow6(mU3) + 367*mU32*pow8(mQ3) + 367*mQ32*pow8(mU3) + 16*
-        power10(mQ3) + 16*power10(mU3))))/(pow2(mQ32 - mU32)*pow3(-m32 + mQ32)*
-        pow3(m32 - mU32)*pow4(mQ3)*pow4(mU3)) - (16*lmQ3MR*m32*logm3Q3*(-
-        32*pow14(m3)*(pow4(mQ3) + pow4(mU3)) + 3*m32*(-24*mQ32*mU32 + 23*pow4(
-        mQ3) + 23*pow4(mU3))*pow6(mQ3)*pow6(mU3) + pow12(m3)*(346*mU32*pow4(
-        mQ3) + 346*mQ32*pow4(mU3) + 96*pow6(mQ3) + 96*pow6(mU3)) + pow4(m3)*
-        pow4(mQ3)*pow4(mU3)*(-155*mU32*pow4(mQ3) - 155*mQ32*pow4(mU3) + 237*
-        pow6(mQ3) + 237*pow6(mU3)) + 12*(mQ32 + mU32)*pow8(mQ3)*pow8(mU3) -
-        mQ32*mU32*pow6(m3)*(-318*pow4(mQ3)*pow4(mU3) + 739*mU32*pow6(mQ3) +
-        739*mQ32*pow6(mU3) + 330*pow8(mQ3) + 330*pow8(mU3)) - 2*(285*pow4(mQ3)*
-        pow4(mU3) + 503*mU32*pow6(mQ3) + 503*mQ32*pow6(mU3) + 48*pow8(mQ3) +
-        48*pow8(mU3))*power10(m3) + pow8(m3)*(738*pow4(mU3)*pow6(mQ3) + 738*
-        pow4(mQ3)*pow6(mU3) + 990*mU32*pow8(mQ3) + 990*mQ32*pow8(mU3) + 32*
-        power10(mQ3) + 32*power10(mU3))))/(pow3(-m32 + mQ32)*pow3(m32 - mU32)*
-        pow4(mQ3)*pow4(mU3)) + (16*lmQ3MR*logU3Q3*(pow12(m3)*(96*mQ32*
-        mU32 + 33*pow4(mQ3) - pow4(mU3)) + mQ32*pow4(m3)*pow4(mU3)*(1491*mU32*
-        pow4(mQ3) - 2180*mQ32*pow4(mU3) + 1843*pow6(mQ3) - 514*pow6(mU3)) +
-        pow8(m3)*(990*pow4(mQ3)*pow4(mU3) + 2083*mU32*pow6(mQ3) - 1775*mQ32*
-        pow6(mU3) + 33*pow8(mQ3) - 51*pow8(mU3)) + 381*(mQ32 - mU32)*pow6(mQ3)*
-        pow8(mU3) + (-1233*mU32*pow4(mQ3) + 624*mQ32*pow4(mU3) - 66*pow6(mQ3) +
-        35*pow6(mU3))*power10(m3) + pow6(m3)*(-3472*pow4(mU3)*pow6(mQ3) + 1568*
-        pow4(mQ3)*pow6(mU3) - 942*mU32*pow8(mQ3) + 1549*mQ32*pow8(mU3) + 17*
-        power10(mU3)) + m32*(-1295*pow6(mU3)*pow8(mQ3) + 285*pow6(mQ3)*pow8(
-        mU3) + 882*pow4(mQ3)*power10(mU3))))/(mQ32*(mQ32 - mU32)*mU32*pow2(m32
-        - mQ32)*pow3(m32 - mU32)) + 32*lmQ3MR*pow2(Xt)*((118*m32)/(mQ32*mU32) -
-        (3*(-8*m32 + mQ32 + 10*msq2 + mU32))/(mQ32*mU32) - (10*m32*logmqQ3)/
-        (mQ32*mU32) - (768*m32)/pow2(mQ32 - mU32) - (192*m32*(-2*m32 +
-        mQ32 + mU32)*dilog(1 - m32/mQ32))/pow3(mQ32 - mU32) + (192*m32*(-2*m32
-        + mQ32 + mU32)*dilog(1 - m32/mU32))/pow3(mQ32 - mU32) + (3*lmQ3MR*
-        logU3Q3*(32*m32*(mQ32 + mU32) - 69*pow2(mQ32 - mU32)))/pow3(mQ32 -
-        mU32) + (32*(2*m32*mU32 - 3*pow4(m3)))/(mQ32*mU32*(-m32 + mU32)) - (64*
-        pow4(m3))/(mU32*pow4(mQ3)) + (4*(8*m32 - 9*mQ32)*(m32 - mQ32 - mU32)*
-        pow4(m3))/((m32 - mQ32)*(m32 - mU32)*mU32*pow4(mQ3)) - (32*pow4(m3))/(
-        mQ32*pow4(mU3)) + (-46*m32*mQ32*mU32 + 62*(mQ32 + mU32)*pow4(m3) - 78*
-        pow6(m3))/(mQ32*(-m32 + mQ32)*(m32 - mU32)*mU32) + (lmQ3MR*m32*(16*m32*
-        (mQ32 + mU32) - (3*(-162*pow4(mQ3)*pow4(mU3) + 49*mU32*pow6(mQ3) + 49*
-        mQ32*pow6(mU3)))/pow2(mQ32 - mU32)))/(pow4(mQ3)*pow4(mU3)) + (pow2(
-        logU3Q3)*((364*mQ32*mU32 + 37*pow4(mQ3) + 751*pow4(mU3))*pow6(m3) -
-        138*(-3*mQ32*mU32 + pow4(mQ3) + 2*pow4(mU3))*pow6(mU3) - 3*pow4(m3)*(
-        103*mU32*pow4(mQ3) - 88*mQ32*pow4(mU3) + 241*pow6(mU3)) - 128*(mQ32 +
-        5*mU32)*pow8(m3) + m32*(414*pow4(mQ3)*pow4(mU3) - 922*mQ32*pow6(mU3) +
-        700*pow8(mU3)) + 192*power10(m3)))/(pow3(m32 - mU32)*pow3(-mQ32 + mU32)
-        ) + (2*m32*logm3Q3*(117*m32*(mQ32 + mU32)*pow4(mQ3)*pow4(mU3) -
-        6*pow6(mQ3)*pow6(mU3) + 2*pow6(m3)*(141*mU32*pow4(mQ3) + 141*mQ32*pow4(
-        mU3) + 8*pow6(mQ3) + 8*pow6(mU3)) - pow4(m3)*(353*pow4(mQ3)*pow4(mU3) +
-        133*mU32*pow6(mQ3) + 133*mQ32*pow6(mU3)) - (173*mQ32*mU32 + 32*pow4(
-        mQ3) + 32*pow4(mU3))*pow8(m3) + 16*(mQ32 + mU32)*power10(m3)))/(pow2(
-        m32 - mQ32)*pow2(m32 - mU32)*pow4(mQ3)*pow4(mU3)) - (logU3Q3*(-
-        450*pow2(mQ32 - mU32)*pow6(mQ3)*pow6(mU3) + 2*m32*pow4(mQ3)*pow4(mU3)*(
-        -653*mU32*pow4(mQ3) - 53*mQ32*pow4(mU3) + 613*pow6(mQ3) + 477*pow6(mU3)
-        ) - 2*pow8(m3)*(-98*pow4(mQ3)*pow4(mU3) + 551*mU32*pow6(mQ3) + 1099*
-        mQ32*pow6(mU3) + 33*pow8(mQ3) - 49*pow8(mU3)) - mQ32*mU32*pow4(m3)*(-
-        2316*pow4(mQ3)*pow4(mU3) + 1310*mU32*pow6(mQ3) + 2810*mQ32*pow6(mU3) +
-        817*pow8(mQ3) + 451*pow8(mU3)) + (93*mU32*pow4(mQ3) + 675*mQ32*pow4(
-        mU3) + 33*pow6(mQ3) - 33*pow6(mU3))*power10(m3) + pow6(m3)*(-803*pow4(
-        mU3)*pow6(mQ3) + 1695*pow4(mQ3)*pow6(mU3) + 1830*mU32*pow8(mQ3) + 1902*
-        mQ32*pow8(mU3) + 33*power10(mQ3) - 49*power10(mU3))))/(mQ32*mU32*pow2(
-        m32 - mQ32)*pow2(m32 - mU32)*pow3(mQ32 - mU32)) + (logm3Q3*logU3Q3*
-        pow4(m3)*(384*pow12(m3) + 24*pow6(m3)*(-177*mU32*pow4(mQ3) -
-        177*mQ32*pow4(mU3) + 17*pow6(mQ3) + 17*pow6(mU3)) + (4244*mQ32*mU32 +
-        758*pow4(mQ3) + 758*pow4(mU3))*pow8(m3) + pow4(m3)*(5262*pow4(mQ3)*
-        pow4(mU3) + 744*mU32*pow6(mQ3) + 744*mQ32*pow6(mU3) - 495*pow8(mQ3) -
-        495*pow8(mU3)) + 3*mQ32*mU32*(186*pow4(mQ3)*pow4(mU3) + 6*mU32*pow6(
-        mQ3) + 6*mQ32*pow6(mU3) - 35*pow8(mQ3) - 35*pow8(mU3)) - 1152*(mQ32 +
-        mU32)*power10(m3) + m32*(-1750*pow4(mU3)*pow6(mQ3) - 1750*pow4(mQ3)*
-        pow6(mU3) + 497*mU32*pow8(mQ3) + 497*mQ32*pow8(mU3) + 101*power10(mQ3)
-        + 101*power10(mU3))))/(pow3(m32 - mQ32)*pow3(m32 - mU32)*pow3(mQ32 -
-        mU32))))/3.;
-      }
-
+      case Limits::GENERAL:
+         return eval_regularized(
+            [&] (const std::array<double,3>& m2) {
+               return getDeltaLambdaAlphatAlphas2General(m2[0], m2[1], m2[2], msq2, omitLogs);
+            },
+            std::array<double,3>{p.mq2(2,2), p.mu2(2,2), pow2(p.MG)},
+            std::array<Triple,0>{}, tol_at_as);
       case Limits::MQ3_EQ_MU3: {
          const double logmqQ3 = std::log(msq2/mQ32);
          const double logm3Q3 = std::log(m32/mQ32);
@@ -4451,6 +4499,338 @@ double ThresholdCalculator::getDRbarPrimeToMSbarShift(int xtOrder, int omitLogs,
 }
 
 /**
+ * getDRbarPrimeToMSbarXtTerms for general masses (expression for Limits::GENERAL)
+ */
+double ThresholdCalculator::getDRbarPrimeToMSbarXtTermsGeneral(double mQ32, double mU32, double m32, double mSq2, int xtOrder, int omitLogs) const
+{
+   using himalaya::dilog;
+
+   const double Mst12 = pow2(p.MSt(0));
+   const double MR2 = pow2(p.scale);
+   const double m3 = std::sqrt(m32);
+   const double mU3 = std::sqrt(mU32);
+   const double mQ3 = std::sqrt(mQ32);
+   const double msq = std::sqrt(mSq2);
+   const double Xt = calcXt();
+   const double Xt4 = xtOrder != 4 ? 0 : pow4(Xt);
+   const double Xt5 = xtOrder != 5 ? 0 : pow5(Xt);
+   const double Xt6 = xtOrder != 6 ? 0 : pow6(Xt);
+   const double lmQ3MR = omitLogs * std::log(Mst12 / MR2) + std::log(mQ32 / Mst12);
+
+   const double logQ3U3 = std::log(mQ32/mU32);
+   const double logQ3m3 = std::log(mQ32/m32);
+   const double logQ3mq = std::log(mQ32/mSq2);
+
+   return
+   (-4*Xt4*(640*mQ32*(mQ32 - mU32)*mU32*logQ3U3*pow2(m32 - mQ32)*
+   pow2(m32 - mU32)*pow2(m3*(m32 - mQ32)*mU32*logQ3U3 + (mQ32 -
+   mU32)*logQ3m3*pow3(m3)) - 512*m3*mQ32*mU32*(-8*mQ32 + 4*lmQ3MR* mQ32 +
+   8*mU32 - 4*lmQ3MR*mU32 + (4*m32 - 2*(mQ32 + mU32))*dilog(1 - m32/mQ32)
+   + 2*(-2*m32 + mQ32 + mU32)*dilog(1 - m32/mU32) + 2*mQ32* logQ3U3 -
+   2*lmQ3MR*mQ32*logQ3U3 + 6*mU32*logQ3U3 - 2* lmQ3MR*mU32*logQ3U3 +
+   4*m32*logQ3m3*logQ3U3 - 2* m32*pow2(logQ3U3) + mQ32*pow2(logQ3U3) +
+   mU32*pow2(logQ3U3))*(m3*(m32 - mQ32)*mU32*logQ3U3 + (mQ32 -
+   mU32)*logQ3m3*pow3(m3))*pow3(m32 - mQ32)*pow3(m32 - mU32) - 4*pow2(m32
+   - mQ32)*pow2(m32 - mU32)*(6*pow2(m32 - mQ32)*pow2(m32 - mU32) - 12*
+   lmQ3MR*pow2(m32 - mQ32)*pow2(m32 - mU32) + 12*logQ3m3*pow2(m32 -
+   mQ32)*pow2(m32 - mU32) - (12*lmQ3MR - 10*logQ3mq - logQ3U3)*pow2(m32 -
+   mQ32)*pow2(m32 - mU32) + 16*(mQ32*(-m32 + mQ32)*(m32 - mU32)*mU32 +
+   (m32 - mQ32)*(m32 - mU32)*pow4(m3) + lmQ3MR*pow2(m32 -
+   mU32)*(2*m32*mQ32 - pow4(mQ3)) + (lmQ3MR - logQ3U3)*pow2(m32 -
+   mQ32)*(2*m32*mU32 - pow4(mU3)) - (lmQ3MR - logQ3m3)*pow4(m3)*(-2*
+   m32*(mQ32 + mU32) + 2*pow4(m3) + pow4(mQ3) + pow4(mU3))))*(mQ32*(mQ32
+   - mU32)*mU32*(-2*m32 + mQ32 + mU32)*dilog(1 - m32/mQ32) +
+   m32*mU32*pow4( mQ3) - lmQ3MR*m32*mU32*pow4(mQ3) +
+   m32*mU32*logQ3m3*pow4(mQ3) + 2*m32*mU32*logQ3U3*pow4(mQ3) -
+   2*lmQ3MR*m32*mU32*logQ3U3* pow4(mQ3) +
+   m32*mU32*pow2(logQ3U3)*pow4(mQ3) + m32*mQ32*pow4( mU3) -
+   lmQ3MR*m32*mQ32*pow4(mU3) + m32*mQ32*logQ3m3*pow4(mU3) -
+   2*m32*mQ32*logQ3U3*pow4(mU3) + 2*lmQ3MR*m32*mQ32*logQ3U3* pow4(mU3) -
+   m32*mQ32*pow2(logQ3U3)*pow4(mU3) + 12*pow4(mQ3)* pow4(mU3) -
+   8*lmQ3MR*pow4(mQ3)*pow4(mU3) + 4*logQ3U3*pow4(mQ3)* pow4(mU3) -
+   2*pow2(logQ3U3)*pow4(mQ3)*pow4(mU3) + mQ32*mU32* dilog(1 -
+   m32/mU32)*(2*m32*(mQ32 - mU32) - pow4(mQ3) + pow4(mU3)) -
+   m32*pow6(mQ3) + lmQ3MR*m32*pow6(mQ3) - 6*mU32*pow6(mQ3) + 4*lmQ3MR*
+   mU32*pow6(mQ3) - m32*logQ3m3*pow6(mQ3) + 3*mU32*logQ3U3* pow6(mQ3) -
+   2*lmQ3MR*mU32*logQ3U3*pow6(mQ3) - m32*pow6(mU3) + lmQ3MR*m32*pow6(mU3)
+   - 6*mQ32*pow6(mU3) + 4*lmQ3MR*mQ32*pow6(mU3) - m32*logQ3m3*pow6(mU3) -
+   7*mQ32*logQ3U3*pow6(mU3) + 2* lmQ3MR*mQ32*logQ3U3*pow6(mU3) -
+   2*mQ32*pow2(logQ3U3)* pow6(mU3)) + mQ32*mU32*(2*(mQ32 - mU32) - (mQ32
+   + mU32)*logQ3U3) *(12*(mQ32 - mU32)*pow2(-((m32 - mQ32)*((m32 -
+   mQ32)*(2*m32 - mU32)* mU32*logQ3U3 + (m32 - mU32)*((1 +
+   2*lmQ3MR)*mQ32*mU32 - 2* lmQ3MR*m32*(mQ32 + mU32) + (-1 +
+   2*lmQ3MR)*pow4(m3)))) + logQ3m3* pow4(m3)*(-2*m32*(mQ32 + mU32) +
+   2*pow4(m3) + pow4(mQ3) + pow4(mU3))) - 15*(m32 - mQ32)*(m32 -
+   mU32)*(mQ32 - mU32)*pow2(lmQ3MR - logQ3mq )*(-2*(mQ32 - mSq2)*pow3(m32
+   - mU32)*(-3*m32*(mQ32 - mSq2) + mQ32*(mQ32 + mSq2) - 2*pow4(m3)) -
+   2*(mSq2 - mU32)*pow3(m32 - mQ32)*(-3*m32*(mSq2 - mU32) - mU32*(mSq2 +
+   mU32) + 2*pow4(m3))) + 60*(m32 - mU32)*(mQ32 - mU32)*(mSq2 -
+   mU32)*dilog(1 - mSq2/mU32)*(-3*m32*(mSq2 - mU32) - mU32*( mSq2 + mU32)
+   + 2*pow4(m3))*pow4(m32 - mQ32) - 60*(m32 - mQ32)*(mQ32 - mSq2)*(mQ32 -
+   mU32)*dilog(1 - mSq2/mQ32)*(3*m32*(mQ32 - mSq2) - mQ32*( mQ32 + mSq2)
+   + 2*pow4(m3))*pow4(m32 - mU32) - 20*(mQ32 - mU32)*(lmQ3MR -
+   logQ3mq)*pow2(m32 - mQ32)*pow2(m32 - mU32)*(3*mQ32*mSq2*pow4( mU3) +
+   pow4(mQ3)*(3*mSq2*mU32 + 10*pow4(mU3)) + pow4(m3)*(-15*mSq2*mU32 +
+   mQ32*(-15*mSq2 + 44*mU32) + 11*pow4(mQ3) + 11*pow4(mU3)) + 3*m32*((3*
+   mSq2 - 7*mU32)*pow4(mQ3) + 3*mSq2*pow4(mU3) - mQ32*(4*mSq2*mU32 + 7*
+   pow4(mU3))) + (-23*mQ32 + 18*mSq2 - 23*mU32)*pow6(m3) + 12*pow8(m3)) +
+   (mQ32 - mU32)*pow2(m32 - mQ32)*pow2(m32 - mU32)*(-(mQ32*mU32*(6*mU32*(
+   10*mSq2 + mU32) + mQ32*(60*mSq2 + 169*mU32) + 6*pow4(mQ3))) +
+   pow4(m3)* (4*mQ32*(75*mSq2 - 28*mU32) + 300*mSq2*mU32 + 93*pow4(mQ3) +
+   93*pow4( mU3)) - 6*(47*mQ32 + 60*mSq2 + 47*mU32)*pow6(m3) -
+   2*m32*(2*(45*mSq2 - 52*mU32)*pow4(mQ3) + 9*(10*mSq2 + mU32)*pow4(mU3)
+   - 8*mQ32*(15*mSq2* mU32 + 13*pow4(mU3)) + 9*pow6(mQ3)) + 291*pow8(m3))
+   + 60*(m32 - mQ32)*( m32 - mSq2)*(m32 - mU32)*(mQ32 - mU32)*dilog(1 -
+   m32/mSq2)*(-(mQ32* mSq2*mU32*(pow4(mQ3) + pow4(mU3))) + (-8*mSq2*mU32
+   + mQ32*(-8*mSq2 + 30*mU32) + 3*pow4(mQ3) + 3*pow4(mU3))*pow6(m3) -
+   pow4(m3)*((-9*mSq2 + 15*mU32)*pow4(mQ3) - 9*mSq2*pow4(mU3) +
+   3*mQ32*(2*mSq2*mU32 + 5*pow4( mU3)) + pow6(mQ3) + pow6(mU3)) +
+   m32*(3*mSq2*mU32*pow4(mQ3) + (-3*mSq2 + 5*mU32)*pow6(mQ3) -
+   3*mSq2*pow6(mU3) + mQ32*(3*mSq2*pow4(mU3) + 5* pow6(mU3))) + (-8*mQ32
+   + 6*mSq2 - 8*mU32)*pow8(m3) + 2*power10(m3)) + 2*(m32 - mQ32)*(m32 -
+   mU32)*dilog(1 - mQ32/mU32)*pow2(mQ32 - mU32)*((- 76*mQ32*mU32 +
+   34*pow4(mQ3) + 34*pow4(mU3))*pow6(m3) + 7*pow4(mU3)* pow6(mQ3) +
+   pow4(m3)*(65*mU32*pow4(mQ3) + 65*mQ32*pow4(mU3) - 29*pow6( mQ3) -
+   29*pow6(mU3)) + 7*pow4(mQ3)*pow6(mU3) - 14*(mQ32 + mU32)*pow8( m3) +
+   3*mU32*pow8(mQ3) + 3*mQ32*pow8(mU3) + m32*(-34*pow4(mQ3)*pow4( mU3) -
+   26*mU32*pow6(mQ3) - 26*mQ32*pow6(mU3) + 9*pow8(mQ3) + 9*pow8( mU3)) +
+   12*power10(m3)) - pow2(lmQ3MR - logQ3U3)*pow4(m32 - mQ32)*((-mQ32 +
+   mU32)*pow4(mU3)*(4*mQ32*mU32 + 3*pow4(mQ3) + 30*pow4( msq) +
+   21*pow4(mU3)) + (60*mSq2*mU32 + mQ32*(-60*mSq2 + 68*mU32) - 2*
+   pow4(mQ3) + 702*pow4(mU3))*pow6(m3) + 2*m32*mU32*(18*mU32*pow4(mQ3) +
+   6*mU32*(-15*mSq2*mU32 + 5*pow4(msq) + 4*pow4(mU3)) +
+   mQ32*(90*mSq2*mU32 - 30*pow4(msq) + 25*pow4(mU3)) - 3*pow6(mQ3)) +
+   pow4(m3)*(-33*mU32* pow4(mQ3) - 90*mU32*pow4(msq) +
+   3*mQ32*(-40*mSq2*mU32 + 30*pow4(msq) - 47*pow4(mU3)) +
+   120*mSq2*pow4(mU3) + 9*pow6(mQ3) - 347*pow6(mU3)) + ( 44*mQ32 -
+   556*mU32)*pow8(m3) + 128*power10(m3)) - 2*(mQ32 - mU32)*pow2( lmQ3MR -
+   logQ3m3)*(878*(mQ32 + mU32)*pow14(m3) - 262*pow16(m3) +
+   pow4(m3)*pow4(mQ3)*pow4(mU3)*(452*mQ32*mU32 + pow4(mQ3) + pow4(mU3)) -
+   pow12(m3)*(2972*mQ32*mU32 + 885*pow4(mQ3) + 885*pow4(mU3)) - 144*m32*(
+   mQ32 + mU32)*pow6(mQ3)*pow6(mU3) + 36*pow8(mQ3)*pow8(mU3) - pow8(m3)*(
+   2404*pow4(mQ3)*pow4(mU3) + 1004*mU32*pow6(mQ3) + 1004*mQ32*pow6(mU3) +
+   49*pow8(mQ3) + 49*pow8(mU3)) + 2*pow6(m3)*(184*pow4(mU3)*pow6(mQ3) +
+   184*pow4(mQ3)*pow6(mU3) + 79*mU32*pow8(mQ3) + 79*mQ32*pow8(mU3)) + 4*(
+   733*mU32*pow4(mQ3) + 733*mQ32*pow4(mU3) + 80*pow6(mQ3) +
+   80*pow6(mU3))* power10(m3)) + 2*lmQ3MR*(m32 - mQ32)*(m32 -
+   mU32)*(-10*(mQ32 - mU32)*( lmQ3MR - logQ3mq)*pow3(m32 - mU32)*(2*(mQ32
+   + 3*mSq2)*pow4(m3) - 3*mQ32*pow4(msq) - 3*m32*(-6*mQ32*mSq2 +
+   pow4(mQ3) + 3*pow4(msq)) + pow6(mQ3)) + (m32 - mU32)*((mQ32 -
+   mU32)*mU32*pow4(mQ3)*(128*mQ32*mU32 + 3*pow4(mQ3) - 3*(10*mSq2*mU32 +
+   pow4(mU3))) + mQ32*pow4(m3)*(-5*(6* mSq2 + 5*mU32)*pow4(mQ3) +
+   6*mQ32*(35*mSq2*mU32 - 157*pow4(mU3)) - 180* mSq2*pow4(mU3) +
+   106*pow6(mQ3) - 163*pow6(mU3)) + pow6(m3)*((-90*mSq2 +
+   985*mU32)*pow4(mQ3) + mQ32*(90*mSq2*mU32 + 622*pow4(mU3)) - 18*pow6(
+   mQ3) - 53*pow6(mU3)) + (-764*mQ32*mU32 - 365*pow4(mQ3) +
+   105*pow4(mU3)) *pow8(m3) + m32*mQ32*(6*pow4(mQ3)*(10*mSq2*mU32 +
+   41*pow4(mU3)) - 279* mU32*pow6(mQ3) + 9*(10*mSq2 + mU32)*pow6(mU3) +
+   mQ32*(-150*mSq2*pow4( mU3) + 271*pow6(mU3)) + 9*pow8(mQ3)) +
+   4*(77*mQ32 - 13*mU32)*power10( m3)) - (mQ32 - mU32)*(lmQ3MR -
+   logQ3U3)*(mU32*(4*mQ32*mU32 + 3* pow4(mQ3) - 3*pow4(mU3))*pow6(mQ3) +
+   pow6(m3)*(-53*mU32*pow4(mQ3) + 57* mQ32*pow4(mU3) + 35*pow6(mQ3) +
+   pow6(mU3)) + m32*pow4(mQ3)*(-35*mU32* pow4(mQ3) + mQ32*pow4(mU3) +
+   9*pow6(mQ3) + 9*pow6(mU3)) - (28*mQ32*mU32 + 17*pow4(mQ3) +
+   3*pow4(mU3))*pow8(m3) - pow4(m3)*(23*pow4(mQ3)*pow4( mU3) -
+   75*mU32*pow6(mQ3) + 19*mQ32*pow6(mU3) + 29*pow8(mQ3)) + 2*(7* mQ32 +
+   mU32)*power10(m3))) - 2*(lmQ3MR - logQ3m3)*(20*(m32 - mQ32)*(m32 -
+   mU32)*(mQ32 - mU32)*(lmQ3MR - logQ3mq)*pow4(m3)*(7*
+   mQ32*mU32*(pow4(mQ3) + pow4(mU3)) + 3*pow4(m3)*(14*mQ32*mU32 + pow4(
+   mQ3) + pow4(mU3)) - 10*(mQ32 + mU32)*pow6(m3) - m32*(21*mU32*pow4(mQ3)
+   + 21*mQ32*pow4(mU3) + pow6(mQ3) + pow6(mU3)) + 2*pow8(m3)) + (m32 -
+   mQ32)*(m32 - mU32)*(mQ32 - mU32)*(864*pow12(m3) + 48*pow6(mQ3)*pow6(
+   mU3) + 3*m32*mQ32*mU32*(5*(2*mSq2 - 23*mU32)*pow4(mQ3) -
+   115*mQ32*pow4( mU3) + 10*mSq2*pow4(mU3) + pow6(mQ3) + pow6(mU3)) -
+   9*pow6(m3)*((30* mSq2 + 317*mU32)*pow4(mQ3) + 30*mSq2*pow4(mU3) +
+   mQ32*(-20*mSq2*mU32 + 317*pow4(mU3)) + 39*pow6(mQ3) + 39*pow6(mU3)) +
+   4*(60*mSq2*mU32 + 2* mQ32*(30*mSq2 + 511*mU32) + 365*pow4(mQ3) +
+   365*pow4(mU3))*pow8(m3) + pow4(m3)*(pow4(mQ3)*(-90*mSq2*mU32 +
+   1894*pow4(mU3)) + (90*mSq2 + 572* mU32)*pow6(mQ3) + 9*(10*mSq2 +
+   mU32)*pow6(mU3) + mQ32*(-90*mSq2*pow4( mU3) + 572*pow6(mU3)) +
+   9*pow8(mQ3)) - 2*(971*mQ32 + 90*mSq2 + 971* mU32)*power10(m3)) -
+   2*(m32 - mQ32)*(lmQ3MR - logQ3U3)*(-12*(17* mQ32 + 15*mU32)*pow14(m3)
+   + 64*pow16(m3) + 2*pow12(m3)*(302*mQ32*mU32 + 117*pow4(mQ3) +
+   61*pow4(mU3)) + 6*m32*pow4(mQ3)*(-(mQ32*mU32) + 4*pow4( mQ3) -
+   3*pow4(mU3))*pow6(mU3) + mQ32*pow4(m3)*pow4(mU3)*(-53*mU32*pow4( mQ3)
+   + 61*mQ32*pow4(mU3) + 43*pow6(mQ3) + 13*pow6(mU3)) + 6*(-mQ32 +
+   mU32)*pow6(mQ3)*pow8(mU3) - mU32*pow6(m3)*(13*pow4(mQ3)*pow4(mU3) +
+   239*mU32*pow6(mQ3) + 49*mQ32*pow6(mU3) + 76*pow8(mQ3) + 7*pow8(mU3)) +
+   pow8(m3)*(503*pow4(mQ3)*pow4(mU3) + 401*mU32*pow6(mQ3) + 13*mQ32*pow6(
+   mU3) + 13*pow8(mQ3) + 30*pow8(mU3)) - (779*mU32*pow4(mQ3) + 369*mQ32*
+   pow4(mU3) + 101*pow6(mQ3) + 31*pow6(mU3))*power10(m3)) + 2*lmQ3MR*(m32
+   - mU32)*(-12*(15*mQ32 + 17*mU32)*pow14(m3) + 64*pow16(m3) +
+   2*pow12(m3) *(302*mQ32*mU32 + 61*pow4(mQ3) + 117*pow4(mU3)) -
+   6*m32*(mQ32*mU32 + 3* pow4(mQ3) - 4*pow4(mU3))*pow4(mU3)*pow6(mQ3) +
+   mU32*pow4(m3)*pow4(mQ3)* (61*mU32*pow4(mQ3) - 53*mQ32*pow4(mU3) +
+   13*pow6(mQ3) + 43*pow6(mU3)) + 6*(mQ32 - mU32)*pow6(mU3)*pow8(mQ3) +
+   pow8(m3)*(503*pow4(mQ3)*pow4(mU3) + 13*mU32*pow6(mQ3) +
+   401*mQ32*pow6(mU3) + 30*pow8(mQ3) + 13*pow8(mU3)) -
+   mQ32*pow6(m3)*(13*pow4(mQ3)*pow4(mU3) + 49*mU32*pow6(mQ3) + 239*mQ32*
+   pow6(mU3) + 7*pow8(mQ3) + 76*pow8(mU3)) - (369*mU32*pow4(mQ3) + 779*
+   mQ32*pow4(mU3) + 31*pow6(mQ3) + 101*pow6(mU3))*power10(m3))) + 2*(m32
+   - mU32)*dilog(1 - m32/mQ32)*pow2(m32 - mQ32)*(128*pow12(m3) -
+   mU32*pow4( mQ3)*(mU32*pow4(mQ3) + 19*mQ32*pow4(mU3) + 3*pow6(mQ3) -
+   23*pow6(mU3)) + pow6(m3)*(-251*mU32*pow4(mQ3) - 1025*mQ32*pow4(mU3) +
+   9*pow6(mQ3) - 13*pow6(mU3)) + (902*mQ32*mU32 + 98*pow4(mQ3) +
+   280*pow4(mU3))*pow8(m3) + pow4(m3)*(417*pow4(mQ3)*pow4(mU3) -
+   151*mU32*pow6(mQ3) + 391*mQ32* pow6(mU3) + 20*pow8(mQ3) -
+   37*pow8(mU3)) - 2*(147*mQ32 + 173*mU32)* power10(m3) +
+   m32*(41*pow4(mU3)*pow6(mQ3) - 167*pow4(mQ3)*pow6(mU3) +
+   41*mU32*pow8(mQ3) - 34*mQ32*pow8(mU3) - 9*power10(mQ3))) + (m32 -
+   mU32) *pow2(lmQ3MR)*(-4*(139*mQ32 + 85*mU32)*pow14(m3) + 128*pow16(m3)
+   + 2* pow12(m3)*(-30*mSq2*mU32 + mQ32*(30*mSq2 + 856*mU32) +
+   357*pow4(mQ3) + 131*pow4(mU3)) - (mQ32 -
+   mU32)*mU32*pow4(mQ3)*(21*pow4(mQ3)*pow4(mU3) + 30*pow4(msq)*pow4(mU3)
+   + 4*mU32*pow6(mQ3) + 3*pow8(mQ3)) + pow8(m3)*(-(
+   pow4(mU3)*(180*mSq2*mU32 + 270*pow4(msq) + 43*pow4(mU3))) +
+   pow4(mQ3)*( -180*mSq2*mU32 + 60*pow4(msq) + 2771*pow4(mU3)) +
+   (-180*mSq2 + 933* mU32)*pow6(mQ3) + 3*mQ32*(70*mU32*pow4(msq) +
+   180*mSq2*pow4(mU3) + 241* pow6(mU3)) + 96*pow8(mQ3)) + ((120*mSq2 -
+   2209*mU32)*pow4(mQ3) - mQ32*( 300*mSq2*mU32 + 90*pow4(msq) +
+   1903*pow4(mU3)) - 373*pow6(mQ3) + 5*(18* mU32*pow4(msq) +
+   36*mSq2*pow4(mU3) + pow6(mU3)))*power10(m3) - 2*pow6(
+   m3)*(-3*(90*mSq2*mU32 + 5*pow4(msq) - 251*pow4(mU3))*pow6(mQ3) + pow4(
+   mQ3)*(105*mU32*pow4(msq) + 90*mSq2*pow4(mU3) + 593*pow6(mU3)) - 53*
+   mU32*pow8(mQ3) + 15*mQ32*(3*pow4(msq)*pow4(mU3) + 14*mSq2*pow6(mU3) +
+   2*pow8(mU3)) - 15*(9*pow4(msq)*pow6(mU3) + 2*mSq2*pow8(mU3)) + 21*
+   power10(mQ3)) + 2*pow4(m3)*(19*pow12(mQ3) - 5*pow6(mQ3)*(9*mU32*pow4(
+   msq) + 54*mSq2*pow4(mU3) - 61*pow6(mU3)) + 158*pow4(mU3)*pow8(mQ3) -
+   45*pow4(msq)*pow8(mU3) + 3*pow4(mQ3)*(45*pow4(msq)*pow4(mU3) +
+   70*mSq2* pow6(mU3) + 27*pow8(mU3)) + mQ32*(-45*pow4(msq)*pow6(mU3) +
+   60*mSq2* pow8(mU3)) - 115*mU32*power10(mQ3)) + m32*(47*mU32*pow12(mQ3)
+   - 9* pow14(mQ3) - 119*pow6(mU3)*pow8(mQ3) +
+   6*pow6(mQ3)*(15*pow4(msq)*pow4( mU3) + 30*mSq2*pow6(mU3) -
+   14*pow8(mU3)) + 60*mQ32*pow4(msq)*pow8(mU3) -
+   30*pow4(mQ3)*(5*pow4(msq)*pow6(mU3) + 6*mSq2*pow8(mU3)) + 37*pow4(
+   mU3)*power10(mQ3))) - 2*(m32 - mQ32)*dilog(1 - m32/mU32)*pow2(m32 -
+   mU32)*(128*pow12(m3) - pow6(m3)*(1025*mU32*pow4(mQ3) + 251*mQ32*pow4(
+   mU3) + 13*pow6(mQ3) - 9*pow6(mU3)) +
+   mQ32*pow4(mU3)*(-19*mU32*pow4(mQ3) - mQ32*pow4(mU3) + 23*pow6(mQ3) -
+   3*pow6(mU3)) + (902*mQ32*mU32 + 280* pow4(mQ3) +
+   98*pow4(mU3))*pow8(m3) + pow4(m3)*(417*pow4(mQ3)*pow4(mU3) +
+   391*mU32*pow6(mQ3) - 151*mQ32*pow6(mU3) - 37*pow8(mQ3) + 20*pow8(mU3)
+   ) - 2*(173*mQ32 + 147*mU32)*power10(m3) +
+   m32*(-167*pow4(mU3)*pow6(mQ3) + 41*pow4(mQ3)*pow6(mU3) -
+   34*mU32*pow8(mQ3) + 41*mQ32*pow8(mU3) - 9* power10(mU3))) + 2*(m32 -
+   mU32)*(lmQ3MR - logQ3U3)*pow2(m32 -
+   mQ32)*(180*mSq2*mU32*pow4(m3)*pow4(mQ3) - 210*mQ32*mSq2*pow4(m3)*pow4(
+   mU3) + 150*m32*mSq2*pow4(mQ3)*pow4(mU3) + 942*pow4(m3)*pow4(mQ3)*pow4(
+   mU3) - 90*mQ32*mSq2*mU32*pow6(m3) - 622*mU32*pow4(mQ3)*pow6(m3) - 985*
+   mQ32*pow4(mU3)*pow6(m3) + 90*mSq2*pow4(mU3)*pow6(m3) - 90*m32*mSq2*
+   mU32*pow6(mQ3) + 163*mU32*pow4(m3)*pow6(mQ3) - 271*m32*pow4(mU3)*pow6(
+   mQ3) - 30*mSq2*pow4(mU3)*pow6(mQ3) + 53*pow6(m3)*pow6(mQ3) - 60*m32*
+   mQ32*mSq2*pow6(mU3) + 25*mQ32*pow4(m3)*pow6(mU3) + 30*mSq2*pow4(m3)*
+   pow6(mU3) - 246*m32*pow4(mQ3)*pow6(mU3) + 30*mSq2*pow4(mQ3)*pow6(mU3)
+   + 18*pow6(m3)*pow6(mU3) + 131*pow6(mQ3)*pow6(mU3) - 10*(mQ32 - mU32)*(
+   lmQ3MR - logQ3mq)*pow2(m32 - mQ32)*(2*(3*mSq2 + mU32)*pow4(m3) -
+   3*mU32*pow4(msq) - 3*m32*(-6*mSq2*mU32 + 3*pow4(msq) + pow4(mU3)) +
+   pow6(mU3)) + 764*mQ32*mU32*pow8(m3) - 105*pow4(mQ3)*pow8(m3) + 365*
+   pow4(mU3)*pow8(m3) - 9*m32*mU32*pow8(mQ3) - 3*pow4(mU3)*pow8(mQ3) +
+   279*m32*mQ32*pow8(mU3) - 106*pow4(m3)*pow8(mU3) - 125*pow4(mQ3)*pow8(
+   mU3) + 52*mQ32*power10(m3) - 308*mU32*power10(m3) - 9*m32*power10(mU3)
+   - 3*mQ32*power10(mU3)))))/(3.*mQ32*mU32*pow4(m32 - mQ32)*pow4(m32 -
+   mU32)*pow4(mQ32 - mU32))+ (-32*Xt5*(32*pow2(m32 - mQ32)*pow2(m32 -
+   mU32)*(m3*(m32 - mQ32)*mU32* logQ3U3 + (mQ32 -
+   mU32)*logQ3m3*pow3(m3))*(mQ32*(mQ32 - mU32)* mU32*(-2*m32 + mQ32 +
+   mU32)*dilog(1 - m32/mQ32) + m32*mU32*pow4(mQ3) -
+   lmQ3MR*m32*mU32*pow4(mQ3) + m32*mU32*logQ3m3*pow4(mQ3) + 2*m32*
+   mU32*logQ3U3*pow4(mQ3) - 2*lmQ3MR*m32*mU32*logQ3U3*pow4( mQ3) +
+   m32*mU32*pow2(logQ3U3)*pow4(mQ3) + m32*mQ32*pow4(mU3) -
+   lmQ3MR*m32*mQ32*pow4(mU3) + m32*mQ32*logQ3m3*pow4(mU3) - 2*m32*
+   mQ32*logQ3U3*pow4(mU3) + 2*lmQ3MR*m32*mQ32*logQ3U3*pow4( mU3) -
+   m32*mQ32*pow2(logQ3U3)*pow4(mU3) + 12*pow4(mQ3)*pow4(mU3) -
+   8*lmQ3MR*pow4(mQ3)*pow4(mU3) + 4*logQ3U3*pow4(mQ3)*pow4(mU3) -
+   2*pow2(logQ3U3)*pow4(mQ3)*pow4(mU3) + mQ32*mU32*dilog(1 - m32/
+   mU32)*(2*m32*(mQ32 - mU32) - pow4(mQ3) + pow4(mU3)) - m32*pow6(mQ3) +
+   lmQ3MR*m32*pow6(mQ3) - 6*mU32*pow6(mQ3) + 4*lmQ3MR*mU32*pow6(mQ3) -
+   m32*logQ3m3*pow6(mQ3) + 3*mU32*logQ3U3*pow6(mQ3) - 2*
+   lmQ3MR*mU32*logQ3U3*pow6(mQ3) - m32*pow6(mU3) + lmQ3MR*m32*pow6( mU3)
+   - 6*mQ32*pow6(mU3) + 4*lmQ3MR*mQ32*pow6(mU3) - m32*logQ3m3* pow6(mU3)
+   - 7*mQ32*logQ3U3*pow6(mU3) + 2*lmQ3MR*mQ32*logQ3U3*pow6(mU3) -
+   2*mQ32*pow2(logQ3U3)*pow6(mU3)) - mQ32*mU32*( 2*(mQ32 - mU32) - (mQ32
+   + mU32)*logQ3U3)*(-60*m3*(m32 - mQ32)*( m32 - mSq2)*(m32 -
+   mU32)*(mQ32*(mSq2 - 2*mU32) + mSq2*mU32 + m32*(mQ32 - 2*mSq2 +
+   mU32))*dilog(1 - m32/mSq2)*pow2(mQ32 - mU32) - 60*m3*mSq2*( lmQ3MR -
+   logQ3mq)*pow2(m32 - mQ32)*pow2(m32 - mU32)*pow2(mQ32 - mU32) -
+   30*m3*(m32 - mQ32)*(m32 - mU32)*(mQ32 - mU32)*(pow2(mQ32 -
+   mSq2)*pow2(m32 - mU32) - pow2(m32 - mQ32)*pow2(mSq2 - mU32))*pow2(
+   lmQ3MR - logQ3mq) + 2*pow2(m32 - mQ32)*pow2(m32 - mU32)*pow2( mQ32 -
+   mU32)*(-3*m3*(mQ32 + 10*mSq2 + mU32) + 14*pow3(m3)) + 60*m3*(m32 -
+   mU32)*(mQ32 - mU32)*dilog(1 - mSq2/mU32)*pow2(mSq2 - mU32)*pow3(m32 -
+   mQ32) - 60*m3*(m32 - mQ32)*(mQ32 - mU32)*dilog(1 -
+   mSq2/mQ32)*pow2(mQ32 - mSq2)*pow3(m32 - mU32) + 2*m3*(m32 - mQ32)*(m32
+   - mU32)*dilog(1 - mQ32/mU32)*pow3(mQ32 - mU32)*(-(mQ32*mU32) -
+   5*m32*(mQ32 + mU32) + 5* pow4(m3) + 3*pow4(mQ3) + 3*pow4(mU3)) -
+   2*m3*(m32 - mQ32)*(mQ32 - mU32) *dilog(1 - m32/mU32)*pow3(m32 -
+   mU32)*(-7*mQ32*mU32 + m32*(-37*mQ32 + mU32) + 18*pow4(m3) +
+   22*pow4(mQ3) + 3*pow4(mU3)) + 2*m3*(m32 - mU32)*( mQ32 - mU32)*dilog(1
+   - m32/mQ32)*pow3(m32 - mQ32)*(m32*(mQ32 - 37*mU32) - 7*mQ32*mU32 +
+   18*pow4(m3) + 3*pow4(mQ3) + 22*pow4(mU3)) + 12*m3*(mQ32 -
+   mU32)*(m32*(mQ32 - mU32)*logQ3m3 + (m32 - mQ32)*mU32*logQ3U3)*(-((m32
+   - mQ32)*((m32 - mQ32)*(2*m32 - mU32)*mU32*logQ3U3 + (m32 - mU32)*((1 +
+   2*lmQ3MR)*mQ32*mU32 - 2*lmQ3MR*m32*(mQ32 + mU32) + (-1 +
+   2*lmQ3MR)*pow4(m3)))) + logQ3m3*pow4(m3)*(-2*m32*(mQ32 + mU32) +
+   2*pow4(m3) + pow4(mQ3) + pow4(mU3))) - 2*m3*(m32 - mU32)*(mQ32 -
+   mU32)*(lmQ3MR - logQ3U3)*pow2(m32 - mQ32)*(-53*m32*mQ32*mU32 -
+   30*m32*mSq2*mU32 + 30*mQ32*mSq2*mU32 - 16*mQ32*pow4(m3) +
+   55*mU32*pow4( m3) + 3*mU32*pow4(mQ3) - 61*m32*pow4(mU3) +
+   53*mQ32*pow4(mU3) + 5*(m32 - mQ32)*(lmQ3MR - logQ3mq)*(-(m32*mU32) -
+   12*mSq2*mU32 + 6*pow4( msq) + pow4(mU3)) + 16*pow6(m3) + 3*pow6(mU3))
+   - pow2(lmQ3MR - logQ3U3)* pow3(m32 - mQ32)*(-((69*mQ32*mU32 +
+   pow4(mQ3) - 86*pow4( mU3))*pow5(m3)) + pow3(m3)*(11*mU32*pow4(mQ3) +
+   30*mU32*pow4(msq) - 60* mSq2*pow4(mU3) + mQ32*(60*mSq2*mU32 -
+   30*pow4(msq) + 59*pow4(mU3)) - 3* pow6(mQ3) - 99*pow6(mU3)) +
+   m3*mU32*(-10*mU32*pow4(mQ3) - 30*mU32*pow4( msq) + mQ32*(-60*mSq2*mU32
+   + 30*pow4(msq) - 4*pow4(mU3)) + 60*mSq2* pow4(mU3) + 3*pow6(mQ3) +
+   27*pow6(mU3)) + 18*(mQ32 - mU32)*pow7(m3)) + 2*pow2(mQ32 -
+   mU32)*pow2(lmQ3MR - logQ3m3)*pow3(m3)*(-142*m32* mQ32*mU32*(mQ32 +
+   mU32) + 87*pow4(mQ3)*pow4(mU3) + pow4(m3)*(220*mQ32* mU32 +
+   57*pow4(mQ3) + 57*pow4(mU3)) - 82*(mQ32 + mU32)*pow6(m3) + 27*
+   pow8(m3)) - (mQ32 - mU32)*(lmQ3MR - logQ3m3)*(2*(m32 - mQ32)*(m32 -
+   mU32)*(mQ32 - mU32)*pow3(m3)*(3*mU32*(10*mSq2 + mU32) - 15*m32*(5*
+   mQ32 + 4*mSq2 + 5*mU32) + mQ32*(30*mSq2 + 59*mU32) + 85*pow4(m3) + 3*
+   pow4(mQ3)) - 10*(m32 - mQ32)*(m32 - mU32)*(mQ32 - mU32)*(lmQ3MR -
+   logQ3mq)*(-11*mQ32*mU32*pow3(m3) + 5*(mQ32 + mU32)*pow5(m3) + pow7(
+   m3)) + lmQ3MR*(m32 - mU32)*(68*pow11(m3) + 12*m3*pow4(mU3)*pow6(mQ3) +
+   pow5(m3)*(-215*mU32*pow4(mQ3) - 184*mQ32*pow4(mU3) + 3*pow6(mQ3)) +
+   pow3(m3)*(105*pow4(mQ3)*pow4(mU3) - 17*mU32*pow6(mQ3)) +
+   (353*mQ32*mU32 + 120*pow4(mQ3) + 75*pow4(mU3))*pow7(m3) - (183*mQ32 +
+   137*mU32)*pow9( m3)) - (m32 - mQ32)*(lmQ3MR - logQ3U3)*(68*pow11(m3) +
+   12*m3* pow4(mQ3)*pow6(mU3) + pow5(m3)*(-184*mU32*pow4(mQ3) -
+   215*mQ32*pow4( mU3) + 3*pow6(mU3)) + pow3(m3)*(105*pow4(mQ3)*pow4(mU3)
+   - 17*mQ32*pow6( mU3)) + (353*mQ32*mU32 + 75*pow4(mQ3) +
+   120*pow4(mU3))*pow7(m3) - (137* mQ32 + 183*mU32)*pow9(m3))) - (m32 -
+   mU32)*pow2(lmQ3MR)*(-18*(mQ32 - mU32)*pow11(m3) - 2*((30*mSq2 +
+   49*mU32)*pow4(mQ3) + 15*mU32*pow4(msq) - mQ32*(30*mSq2*mU32 +
+   15*pow4(msq) + 58*pow4(mU3)) + 52*pow6(mQ3) - 11*pow6(mU3))*pow7(m3) +
+   pow5(m3)*(60*pow4(msq)*pow4(mU3) - 3*pow4(mQ3) *(-20*mSq2*mU32 +
+   10*pow4(msq) + 9*pow4(mU3)) + (60*mSq2 + 169*mU32)* pow6(mQ3) -
+   mQ32*(30*mU32*pow4(msq) + 120*mSq2*pow4(mU3) + 83*pow6(mU3) ) +
+   37*pow8(mQ3)) + (-33*mQ32*mU32 + 86*pow4(mQ3) - 37*pow4(mU3))*pow9(
+   m3) + m3*mQ32*(-30*mQ32*mSq2*(mSq2 + 2*mU32)*pow4(mU3) + 42*pow4(mU3)*
+   pow6(mQ3) + pow4(mQ3)*(60*mSq2*pow4(mU3) - 19*pow6(mU3)) +
+   30*pow4(msq) *pow6(mU3) - 10*mU32*pow8(mQ3) + 3*power10(mQ3)) -
+   2*pow3(m3)*(15*mQ32* mSq2*(mSq2 - 2*mU32)*pow4(mU3) + (60*mSq2*mU32 +
+   53*pow4(mU3))*pow6( mQ3) + 15*pow4(msq)*pow6(mU3) -
+   6*pow4(mQ3)*(5*mU32*pow4(msq) + 5*mSq2* pow4(mU3) + 7*pow6(mU3)) +
+   17*mU32*pow8(mQ3) + 4*power10(mQ3))) + lmQ3MR*(m32 - mQ32)*(m32 -
+   mU32)*(-10*m3*(mQ32 - mU32)*(lmQ3MR - logQ3mq)*pow2(m32 -
+   mU32)*(m32*mQ32 + 12*mQ32*mSq2 - pow4(mQ3) - 6* pow4(msq)) + 2*(m32 -
+   mU32)*(mQ32 - mU32)*(-(mQ32*(61*mQ32 + 30*mSq2 + 53*mU32)*pow3(m3)) +
+   m3*mQ32*(53*mQ32*mU32 + 30*mSq2*mU32 + 3*pow4(mQ3) + 3*pow4(mU3)) +
+   (55*mQ32 - 16*mU32)*pow5(m3) + 16*pow7(m3)) - m3*( lmQ3MR -
+   logQ3U3)*((-34*mQ32*mU32 + pow4(mQ3) + pow4(mU3))*pow6( m3) +
+   38*pow4(mU3)*pow6(mQ3) + pow4(m3)*(29*mU32*pow4(mQ3) + 59*mQ32*
+   pow4(mU3) + 9*pow6(mQ3) - pow6(mU3)) + 8*pow4(mQ3)*pow6(mU3) -
+   20*mU32* pow8(mQ3) - m32*(88*pow4(mQ3)*pow4(mU3) - 11*mU32*pow6(mQ3) +
+   9*mQ32* pow6(mU3) + 10*pow8(mQ3)) +
+   6*power10(mQ3))))))/(3.*mQ32*mU32*pow3(m32 - mQ32)*pow3(m32 -
+   mU32)*pow5(mQ32 - mU32))+ (1280*Xt6*(-2*mQ32 + 2*mU32 + (mQ32 +
+   mU32)*logQ3U3)*pow2(m3*(m32 - mQ32)*mU32*logQ3U3 + (mQ32 -
+   mU32)*logQ3m3*pow3(m3)))/( 3.*pow2(m32 - mQ32)*pow2(m32 -
+   mU32)*pow5(mQ32 - mU32));
+}
+
+/**
  * Returns the DRbarPrime to MSbar shift of delta lambda 3L at a given xtOrder
  * @param limit an integer key for a mass limit
  * @param xtOrder an integer key to omit the Xt contributions starting at xtOrder + 1
@@ -4476,320 +4856,13 @@ double ThresholdCalculator::getDRbarPrimeToMSbarXtTerms(Limits limit, int xtOrde
    const double lmQ3MR = omitLogs * std::log(Mst12 / MR2) + std::log(mQ32 / Mst12);
 
    switch (limit) {
-      case Limits::GENERAL: {
-         const double logQ3U3 = std::log(mQ32/mU32);
-         const double logQ3m3 = std::log(mQ32/m32);
-         const double logQ3mq = std::log(mQ32/msq2);
-
-         return
-         (-4*Xt4*(640*mQ32*(mQ32 - mU32)*mU32*logQ3U3*pow2(m32 - mQ32)*
-         pow2(m32 - mU32)*pow2(m3*(m32 - mQ32)*mU32*logQ3U3 + (mQ32 -
-         mU32)*logQ3m3*pow3(m3)) - 512*m3*mQ32*mU32*(-8*mQ32 + 4*lmQ3MR* mQ32 +
-         8*mU32 - 4*lmQ3MR*mU32 + (4*m32 - 2*(mQ32 + mU32))*dilog(1 - m32/mQ32)
-         + 2*(-2*m32 + mQ32 + mU32)*dilog(1 - m32/mU32) + 2*mQ32* logQ3U3 -
-         2*lmQ3MR*mQ32*logQ3U3 + 6*mU32*logQ3U3 - 2* lmQ3MR*mU32*logQ3U3 +
-         4*m32*logQ3m3*logQ3U3 - 2* m32*pow2(logQ3U3) + mQ32*pow2(logQ3U3) +
-         mU32*pow2(logQ3U3))*(m3*(m32 - mQ32)*mU32*logQ3U3 + (mQ32 -
-         mU32)*logQ3m3*pow3(m3))*pow3(m32 - mQ32)*pow3(m32 - mU32) - 4*pow2(m32
-         - mQ32)*pow2(m32 - mU32)*(6*pow2(m32 - mQ32)*pow2(m32 - mU32) - 12*
-         lmQ3MR*pow2(m32 - mQ32)*pow2(m32 - mU32) + 12*logQ3m3*pow2(m32 -
-         mQ32)*pow2(m32 - mU32) - (12*lmQ3MR - 10*logQ3mq - logQ3U3)*pow2(m32 -
-         mQ32)*pow2(m32 - mU32) + 16*(mQ32*(-m32 + mQ32)*(m32 - mU32)*mU32 +
-         (m32 - mQ32)*(m32 - mU32)*pow4(m3) + lmQ3MR*pow2(m32 -
-         mU32)*(2*m32*mQ32 - pow4(mQ3)) + (lmQ3MR - logQ3U3)*pow2(m32 -
-         mQ32)*(2*m32*mU32 - pow4(mU3)) - (lmQ3MR - logQ3m3)*pow4(m3)*(-2*
-         m32*(mQ32 + mU32) + 2*pow4(m3) + pow4(mQ3) + pow4(mU3))))*(mQ32*(mQ32
-         - mU32)*mU32*(-2*m32 + mQ32 + mU32)*dilog(1 - m32/mQ32) +
-         m32*mU32*pow4( mQ3) - lmQ3MR*m32*mU32*pow4(mQ3) +
-         m32*mU32*logQ3m3*pow4(mQ3) + 2*m32*mU32*logQ3U3*pow4(mQ3) -
-         2*lmQ3MR*m32*mU32*logQ3U3* pow4(mQ3) +
-         m32*mU32*pow2(logQ3U3)*pow4(mQ3) + m32*mQ32*pow4( mU3) -
-         lmQ3MR*m32*mQ32*pow4(mU3) + m32*mQ32*logQ3m3*pow4(mU3) -
-         2*m32*mQ32*logQ3U3*pow4(mU3) + 2*lmQ3MR*m32*mQ32*logQ3U3* pow4(mU3) -
-         m32*mQ32*pow2(logQ3U3)*pow4(mU3) + 12*pow4(mQ3)* pow4(mU3) -
-         8*lmQ3MR*pow4(mQ3)*pow4(mU3) + 4*logQ3U3*pow4(mQ3)* pow4(mU3) -
-         2*pow2(logQ3U3)*pow4(mQ3)*pow4(mU3) + mQ32*mU32* dilog(1 -
-         m32/mU32)*(2*m32*(mQ32 - mU32) - pow4(mQ3) + pow4(mU3)) -
-         m32*pow6(mQ3) + lmQ3MR*m32*pow6(mQ3) - 6*mU32*pow6(mQ3) + 4*lmQ3MR*
-         mU32*pow6(mQ3) - m32*logQ3m3*pow6(mQ3) + 3*mU32*logQ3U3* pow6(mQ3) -
-         2*lmQ3MR*mU32*logQ3U3*pow6(mQ3) - m32*pow6(mU3) + lmQ3MR*m32*pow6(mU3)
-         - 6*mQ32*pow6(mU3) + 4*lmQ3MR*mQ32*pow6(mU3) - m32*logQ3m3*pow6(mU3) -
-         7*mQ32*logQ3U3*pow6(mU3) + 2* lmQ3MR*mQ32*logQ3U3*pow6(mU3) -
-         2*mQ32*pow2(logQ3U3)* pow6(mU3)) + mQ32*mU32*(2*(mQ32 - mU32) - (mQ32
-         + mU32)*logQ3U3) *(12*(mQ32 - mU32)*pow2(-((m32 - mQ32)*((m32 -
-         mQ32)*(2*m32 - mU32)* mU32*logQ3U3 + (m32 - mU32)*((1 +
-         2*lmQ3MR)*mQ32*mU32 - 2* lmQ3MR*m32*(mQ32 + mU32) + (-1 +
-         2*lmQ3MR)*pow4(m3)))) + logQ3m3* pow4(m3)*(-2*m32*(mQ32 + mU32) +
-         2*pow4(m3) + pow4(mQ3) + pow4(mU3))) - 15*(m32 - mQ32)*(m32 -
-         mU32)*(mQ32 - mU32)*pow2(lmQ3MR - logQ3mq )*(-2*(mQ32 - msq2)*pow3(m32
-         - mU32)*(-3*m32*(mQ32 - msq2) + mQ32*(mQ32 + msq2) - 2*pow4(m3)) -
-         2*(msq2 - mU32)*pow3(m32 - mQ32)*(-3*m32*(msq2 - mU32) - mU32*(msq2 +
-         mU32) + 2*pow4(m3))) + 60*(m32 - mU32)*(mQ32 - mU32)*(msq2 -
-         mU32)*dilog(1 - msq2/mU32)*(-3*m32*(msq2 - mU32) - mU32*( msq2 + mU32)
-         + 2*pow4(m3))*pow4(m32 - mQ32) - 60*(m32 - mQ32)*(mQ32 - msq2)*(mQ32 -
-         mU32)*dilog(1 - msq2/mQ32)*(3*m32*(mQ32 - msq2) - mQ32*( mQ32 + msq2)
-         + 2*pow4(m3))*pow4(m32 - mU32) - 20*(mQ32 - mU32)*(lmQ3MR -
-         logQ3mq)*pow2(m32 - mQ32)*pow2(m32 - mU32)*(3*mQ32*msq2*pow4( mU3) +
-         pow4(mQ3)*(3*msq2*mU32 + 10*pow4(mU3)) + pow4(m3)*(-15*msq2*mU32 +
-         mQ32*(-15*msq2 + 44*mU32) + 11*pow4(mQ3) + 11*pow4(mU3)) + 3*m32*((3*
-         msq2 - 7*mU32)*pow4(mQ3) + 3*msq2*pow4(mU3) - mQ32*(4*msq2*mU32 + 7*
-         pow4(mU3))) + (-23*mQ32 + 18*msq2 - 23*mU32)*pow6(m3) + 12*pow8(m3)) +
-         (mQ32 - mU32)*pow2(m32 - mQ32)*pow2(m32 - mU32)*(-(mQ32*mU32*(6*mU32*(
-         10*msq2 + mU32) + mQ32*(60*msq2 + 169*mU32) + 6*pow4(mQ3))) +
-         pow4(m3)* (4*mQ32*(75*msq2 - 28*mU32) + 300*msq2*mU32 + 93*pow4(mQ3) +
-         93*pow4( mU3)) - 6*(47*mQ32 + 60*msq2 + 47*mU32)*pow6(m3) -
-         2*m32*(2*(45*msq2 - 52*mU32)*pow4(mQ3) + 9*(10*msq2 + mU32)*pow4(mU3)
-         - 8*mQ32*(15*msq2* mU32 + 13*pow4(mU3)) + 9*pow6(mQ3)) + 291*pow8(m3))
-         + 60*(m32 - mQ32)*( m32 - msq2)*(m32 - mU32)*(mQ32 - mU32)*dilog(1 -
-         m32/msq2)*(-(mQ32* msq2*mU32*(pow4(mQ3) + pow4(mU3))) + (-8*msq2*mU32
-         + mQ32*(-8*msq2 + 30*mU32) + 3*pow4(mQ3) + 3*pow4(mU3))*pow6(m3) -
-         pow4(m3)*((-9*msq2 + 15*mU32)*pow4(mQ3) - 9*msq2*pow4(mU3) +
-         3*mQ32*(2*msq2*mU32 + 5*pow4( mU3)) + pow6(mQ3) + pow6(mU3)) +
-         m32*(3*msq2*mU32*pow4(mQ3) + (-3*msq2 + 5*mU32)*pow6(mQ3) -
-         3*msq2*pow6(mU3) + mQ32*(3*msq2*pow4(mU3) + 5* pow6(mU3))) + (-8*mQ32
-         + 6*msq2 - 8*mU32)*pow8(m3) + 2*power10(m3)) + 2*(m32 - mQ32)*(m32 -
-         mU32)*dilog(1 - mQ32/mU32)*pow2(mQ32 - mU32)*((- 76*mQ32*mU32 +
-         34*pow4(mQ3) + 34*pow4(mU3))*pow6(m3) + 7*pow4(mU3)* pow6(mQ3) +
-         pow4(m3)*(65*mU32*pow4(mQ3) + 65*mQ32*pow4(mU3) - 29*pow6( mQ3) -
-         29*pow6(mU3)) + 7*pow4(mQ3)*pow6(mU3) - 14*(mQ32 + mU32)*pow8( m3) +
-         3*mU32*pow8(mQ3) + 3*mQ32*pow8(mU3) + m32*(-34*pow4(mQ3)*pow4( mU3) -
-         26*mU32*pow6(mQ3) - 26*mQ32*pow6(mU3) + 9*pow8(mQ3) + 9*pow8( mU3)) +
-         12*power10(m3)) - pow2(lmQ3MR - logQ3U3)*pow4(m32 - mQ32)*((-mQ32 +
-         mU32)*pow4(mU3)*(4*mQ32*mU32 + 3*pow4(mQ3) + 30*pow4( msq) +
-         21*pow4(mU3)) + (60*msq2*mU32 + mQ32*(-60*msq2 + 68*mU32) - 2*
-         pow4(mQ3) + 702*pow4(mU3))*pow6(m3) + 2*m32*mU32*(18*mU32*pow4(mQ3) +
-         6*mU32*(-15*msq2*mU32 + 5*pow4(msq) + 4*pow4(mU3)) +
-         mQ32*(90*msq2*mU32 - 30*pow4(msq) + 25*pow4(mU3)) - 3*pow6(mQ3)) +
-         pow4(m3)*(-33*mU32* pow4(mQ3) - 90*mU32*pow4(msq) +
-         3*mQ32*(-40*msq2*mU32 + 30*pow4(msq) - 47*pow4(mU3)) +
-         120*msq2*pow4(mU3) + 9*pow6(mQ3) - 347*pow6(mU3)) + ( 44*mQ32 -
-         556*mU32)*pow8(m3) + 128*power10(m3)) - 2*(mQ32 - mU32)*pow2( lmQ3MR -
-         logQ3m3)*(878*(mQ32 + mU32)*pow14(m3) - 262*pow16(m3) +
-         pow4(m3)*pow4(mQ3)*pow4(mU3)*(452*mQ32*mU32 + pow4(mQ3) + pow4(mU3)) -
-         pow12(m3)*(2972*mQ32*mU32 + 885*pow4(mQ3) + 885*pow4(mU3)) - 144*m32*(
-         mQ32 + mU32)*pow6(mQ3)*pow6(mU3) + 36*pow8(mQ3)*pow8(mU3) - pow8(m3)*(
-         2404*pow4(mQ3)*pow4(mU3) + 1004*mU32*pow6(mQ3) + 1004*mQ32*pow6(mU3) +
-         49*pow8(mQ3) + 49*pow8(mU3)) + 2*pow6(m3)*(184*pow4(mU3)*pow6(mQ3) +
-         184*pow4(mQ3)*pow6(mU3) + 79*mU32*pow8(mQ3) + 79*mQ32*pow8(mU3)) + 4*(
-         733*mU32*pow4(mQ3) + 733*mQ32*pow4(mU3) + 80*pow6(mQ3) +
-         80*pow6(mU3))* power10(m3)) + 2*lmQ3MR*(m32 - mQ32)*(m32 -
-         mU32)*(-10*(mQ32 - mU32)*( lmQ3MR - logQ3mq)*pow3(m32 - mU32)*(2*(mQ32
-         + 3*msq2)*pow4(m3) - 3*mQ32*pow4(msq) - 3*m32*(-6*mQ32*msq2 +
-         pow4(mQ3) + 3*pow4(msq)) + pow6(mQ3)) + (m32 - mU32)*((mQ32 -
-         mU32)*mU32*pow4(mQ3)*(128*mQ32*mU32 + 3*pow4(mQ3) - 3*(10*msq2*mU32 +
-         pow4(mU3))) + mQ32*pow4(m3)*(-5*(6* msq2 + 5*mU32)*pow4(mQ3) +
-         6*mQ32*(35*msq2*mU32 - 157*pow4(mU3)) - 180* msq2*pow4(mU3) +
-         106*pow6(mQ3) - 163*pow6(mU3)) + pow6(m3)*((-90*msq2 +
-         985*mU32)*pow4(mQ3) + mQ32*(90*msq2*mU32 + 622*pow4(mU3)) - 18*pow6(
-         mQ3) - 53*pow6(mU3)) + (-764*mQ32*mU32 - 365*pow4(mQ3) +
-         105*pow4(mU3)) *pow8(m3) + m32*mQ32*(6*pow4(mQ3)*(10*msq2*mU32 +
-         41*pow4(mU3)) - 279* mU32*pow6(mQ3) + 9*(10*msq2 + mU32)*pow6(mU3) +
-         mQ32*(-150*msq2*pow4( mU3) + 271*pow6(mU3)) + 9*pow8(mQ3)) +
-         4*(77*mQ32 - 13*mU32)*power10( m3)) - (mQ32 - mU32)*(lmQ3MR -
-         logQ3U3)*(mU32*(4*mQ32*mU32 + 3* pow4(mQ3) - 3*pow4(mU3))*pow6(mQ3) +
-         pow6(m3)*(-53*mU32*pow4(mQ3) + 57* mQ32*pow4(mU3) + 35*pow6(mQ3) +
-         pow6(mU3)) + m32*pow4(mQ3)*(-35*mU32* pow4(mQ3) + mQ32*pow4(mU3) +
-         9*pow6(mQ3) + 9*pow6(mU3)) - (28*mQ32*mU32 + 17*pow4(mQ3) +
-         3*pow4(mU3))*pow8(m3) - pow4(m3)*(23*pow4(mQ3)*pow4( mU3) -
-         75*mU32*pow6(mQ3) + 19*mQ32*pow6(mU3) + 29*pow8(mQ3)) + 2*(7* mQ32 +
-         mU32)*power10(m3))) - 2*(lmQ3MR - logQ3m3)*(20*(m32 - mQ32)*(m32 -
-         mU32)*(mQ32 - mU32)*(lmQ3MR - logQ3mq)*pow4(m3)*(7*
-         mQ32*mU32*(pow4(mQ3) + pow4(mU3)) + 3*pow4(m3)*(14*mQ32*mU32 + pow4(
-         mQ3) + pow4(mU3)) - 10*(mQ32 + mU32)*pow6(m3) - m32*(21*mU32*pow4(mQ3)
-         + 21*mQ32*pow4(mU3) + pow6(mQ3) + pow6(mU3)) + 2*pow8(m3)) + (m32 -
-         mQ32)*(m32 - mU32)*(mQ32 - mU32)*(864*pow12(m3) + 48*pow6(mQ3)*pow6(
-         mU3) + 3*m32*mQ32*mU32*(5*(2*msq2 - 23*mU32)*pow4(mQ3) -
-         115*mQ32*pow4( mU3) + 10*msq2*pow4(mU3) + pow6(mQ3) + pow6(mU3)) -
-         9*pow6(m3)*((30* msq2 + 317*mU32)*pow4(mQ3) + 30*msq2*pow4(mU3) +
-         mQ32*(-20*msq2*mU32 + 317*pow4(mU3)) + 39*pow6(mQ3) + 39*pow6(mU3)) +
-         4*(60*msq2*mU32 + 2* mQ32*(30*msq2 + 511*mU32) + 365*pow4(mQ3) +
-         365*pow4(mU3))*pow8(m3) + pow4(m3)*(pow4(mQ3)*(-90*msq2*mU32 +
-         1894*pow4(mU3)) + (90*msq2 + 572* mU32)*pow6(mQ3) + 9*(10*msq2 +
-         mU32)*pow6(mU3) + mQ32*(-90*msq2*pow4( mU3) + 572*pow6(mU3)) +
-         9*pow8(mQ3)) - 2*(971*mQ32 + 90*msq2 + 971* mU32)*power10(m3)) -
-         2*(m32 - mQ32)*(lmQ3MR - logQ3U3)*(-12*(17* mQ32 + 15*mU32)*pow14(m3)
-         + 64*pow16(m3) + 2*pow12(m3)*(302*mQ32*mU32 + 117*pow4(mQ3) +
-         61*pow4(mU3)) + 6*m32*pow4(mQ3)*(-(mQ32*mU32) + 4*pow4( mQ3) -
-         3*pow4(mU3))*pow6(mU3) + mQ32*pow4(m3)*pow4(mU3)*(-53*mU32*pow4( mQ3)
-         + 61*mQ32*pow4(mU3) + 43*pow6(mQ3) + 13*pow6(mU3)) + 6*(-mQ32 +
-         mU32)*pow6(mQ3)*pow8(mU3) - mU32*pow6(m3)*(13*pow4(mQ3)*pow4(mU3) +
-         239*mU32*pow6(mQ3) + 49*mQ32*pow6(mU3) + 76*pow8(mQ3) + 7*pow8(mU3)) +
-         pow8(m3)*(503*pow4(mQ3)*pow4(mU3) + 401*mU32*pow6(mQ3) + 13*mQ32*pow6(
-         mU3) + 13*pow8(mQ3) + 30*pow8(mU3)) - (779*mU32*pow4(mQ3) + 369*mQ32*
-         pow4(mU3) + 101*pow6(mQ3) + 31*pow6(mU3))*power10(m3)) + 2*lmQ3MR*(m32
-         - mU32)*(-12*(15*mQ32 + 17*mU32)*pow14(m3) + 64*pow16(m3) +
-         2*pow12(m3) *(302*mQ32*mU32 + 61*pow4(mQ3) + 117*pow4(mU3)) -
-         6*m32*(mQ32*mU32 + 3* pow4(mQ3) - 4*pow4(mU3))*pow4(mU3)*pow6(mQ3) +
-         mU32*pow4(m3)*pow4(mQ3)* (61*mU32*pow4(mQ3) - 53*mQ32*pow4(mU3) +
-         13*pow6(mQ3) + 43*pow6(mU3)) + 6*(mQ32 - mU32)*pow6(mU3)*pow8(mQ3) +
-         pow8(m3)*(503*pow4(mQ3)*pow4(mU3) + 13*mU32*pow6(mQ3) +
-         401*mQ32*pow6(mU3) + 30*pow8(mQ3) + 13*pow8(mU3)) -
-         mQ32*pow6(m3)*(13*pow4(mQ3)*pow4(mU3) + 49*mU32*pow6(mQ3) + 239*mQ32*
-         pow6(mU3) + 7*pow8(mQ3) + 76*pow8(mU3)) - (369*mU32*pow4(mQ3) + 779*
-         mQ32*pow4(mU3) + 31*pow6(mQ3) + 101*pow6(mU3))*power10(m3))) + 2*(m32
-         - mU32)*dilog(1 - m32/mQ32)*pow2(m32 - mQ32)*(128*pow12(m3) -
-         mU32*pow4( mQ3)*(mU32*pow4(mQ3) + 19*mQ32*pow4(mU3) + 3*pow6(mQ3) -
-         23*pow6(mU3)) + pow6(m3)*(-251*mU32*pow4(mQ3) - 1025*mQ32*pow4(mU3) +
-         9*pow6(mQ3) - 13*pow6(mU3)) + (902*mQ32*mU32 + 98*pow4(mQ3) +
-         280*pow4(mU3))*pow8(m3) + pow4(m3)*(417*pow4(mQ3)*pow4(mU3) -
-         151*mU32*pow6(mQ3) + 391*mQ32* pow6(mU3) + 20*pow8(mQ3) -
-         37*pow8(mU3)) - 2*(147*mQ32 + 173*mU32)* power10(m3) +
-         m32*(41*pow4(mU3)*pow6(mQ3) - 167*pow4(mQ3)*pow6(mU3) +
-         41*mU32*pow8(mQ3) - 34*mQ32*pow8(mU3) - 9*power10(mQ3))) + (m32 -
-         mU32) *pow2(lmQ3MR)*(-4*(139*mQ32 + 85*mU32)*pow14(m3) + 128*pow16(m3)
-         + 2* pow12(m3)*(-30*msq2*mU32 + mQ32*(30*msq2 + 856*mU32) +
-         357*pow4(mQ3) + 131*pow4(mU3)) - (mQ32 -
-         mU32)*mU32*pow4(mQ3)*(21*pow4(mQ3)*pow4(mU3) + 30*pow4(msq)*pow4(mU3)
-         + 4*mU32*pow6(mQ3) + 3*pow8(mQ3)) + pow8(m3)*(-(
-         pow4(mU3)*(180*msq2*mU32 + 270*pow4(msq) + 43*pow4(mU3))) +
-         pow4(mQ3)*( -180*msq2*mU32 + 60*pow4(msq) + 2771*pow4(mU3)) +
-         (-180*msq2 + 933* mU32)*pow6(mQ3) + 3*mQ32*(70*mU32*pow4(msq) +
-         180*msq2*pow4(mU3) + 241* pow6(mU3)) + 96*pow8(mQ3)) + ((120*msq2 -
-         2209*mU32)*pow4(mQ3) - mQ32*( 300*msq2*mU32 + 90*pow4(msq) +
-         1903*pow4(mU3)) - 373*pow6(mQ3) + 5*(18* mU32*pow4(msq) +
-         36*msq2*pow4(mU3) + pow6(mU3)))*power10(m3) - 2*pow6(
-         m3)*(-3*(90*msq2*mU32 + 5*pow4(msq) - 251*pow4(mU3))*pow6(mQ3) + pow4(
-         mQ3)*(105*mU32*pow4(msq) + 90*msq2*pow4(mU3) + 593*pow6(mU3)) - 53*
-         mU32*pow8(mQ3) + 15*mQ32*(3*pow4(msq)*pow4(mU3) + 14*msq2*pow6(mU3) +
-         2*pow8(mU3)) - 15*(9*pow4(msq)*pow6(mU3) + 2*msq2*pow8(mU3)) + 21*
-         power10(mQ3)) + 2*pow4(m3)*(19*pow12(mQ3) - 5*pow6(mQ3)*(9*mU32*pow4(
-         msq) + 54*msq2*pow4(mU3) - 61*pow6(mU3)) + 158*pow4(mU3)*pow8(mQ3) -
-         45*pow4(msq)*pow8(mU3) + 3*pow4(mQ3)*(45*pow4(msq)*pow4(mU3) +
-         70*msq2* pow6(mU3) + 27*pow8(mU3)) + mQ32*(-45*pow4(msq)*pow6(mU3) +
-         60*msq2* pow8(mU3)) - 115*mU32*power10(mQ3)) + m32*(47*mU32*pow12(mQ3)
-         - 9* pow14(mQ3) - 119*pow6(mU3)*pow8(mQ3) +
-         6*pow6(mQ3)*(15*pow4(msq)*pow4( mU3) + 30*msq2*pow6(mU3) -
-         14*pow8(mU3)) + 60*mQ32*pow4(msq)*pow8(mU3) -
-         30*pow4(mQ3)*(5*pow4(msq)*pow6(mU3) + 6*msq2*pow8(mU3)) + 37*pow4(
-         mU3)*power10(mQ3))) - 2*(m32 - mQ32)*dilog(1 - m32/mU32)*pow2(m32 -
-         mU32)*(128*pow12(m3) - pow6(m3)*(1025*mU32*pow4(mQ3) + 251*mQ32*pow4(
-         mU3) + 13*pow6(mQ3) - 9*pow6(mU3)) +
-         mQ32*pow4(mU3)*(-19*mU32*pow4(mQ3) - mQ32*pow4(mU3) + 23*pow6(mQ3) -
-         3*pow6(mU3)) + (902*mQ32*mU32 + 280* pow4(mQ3) +
-         98*pow4(mU3))*pow8(m3) + pow4(m3)*(417*pow4(mQ3)*pow4(mU3) +
-         391*mU32*pow6(mQ3) - 151*mQ32*pow6(mU3) - 37*pow8(mQ3) + 20*pow8(mU3)
-         ) - 2*(173*mQ32 + 147*mU32)*power10(m3) +
-         m32*(-167*pow4(mU3)*pow6(mQ3) + 41*pow4(mQ3)*pow6(mU3) -
-         34*mU32*pow8(mQ3) + 41*mQ32*pow8(mU3) - 9* power10(mU3))) + 2*(m32 -
-         mU32)*(lmQ3MR - logQ3U3)*pow2(m32 -
-         mQ32)*(180*msq2*mU32*pow4(m3)*pow4(mQ3) - 210*mQ32*msq2*pow4(m3)*pow4(
-         mU3) + 150*m32*msq2*pow4(mQ3)*pow4(mU3) + 942*pow4(m3)*pow4(mQ3)*pow4(
-         mU3) - 90*mQ32*msq2*mU32*pow6(m3) - 622*mU32*pow4(mQ3)*pow6(m3) - 985*
-         mQ32*pow4(mU3)*pow6(m3) + 90*msq2*pow4(mU3)*pow6(m3) - 90*m32*msq2*
-         mU32*pow6(mQ3) + 163*mU32*pow4(m3)*pow6(mQ3) - 271*m32*pow4(mU3)*pow6(
-         mQ3) - 30*msq2*pow4(mU3)*pow6(mQ3) + 53*pow6(m3)*pow6(mQ3) - 60*m32*
-         mQ32*msq2*pow6(mU3) + 25*mQ32*pow4(m3)*pow6(mU3) + 30*msq2*pow4(m3)*
-         pow6(mU3) - 246*m32*pow4(mQ3)*pow6(mU3) + 30*msq2*pow4(mQ3)*pow6(mU3)
-         + 18*pow6(m3)*pow6(mU3) + 131*pow6(mQ3)*pow6(mU3) - 10*(mQ32 - mU32)*(
-         lmQ3MR - logQ3mq)*pow2(m32 - mQ32)*(2*(3*msq2 + mU32)*pow4(m3) -
-         3*mU32*pow4(msq) - 3*m32*(-6*msq2*mU32 + 3*pow4(msq) + pow4(mU3)) +
-         pow6(mU3)) + 764*mQ32*mU32*pow8(m3) - 105*pow4(mQ3)*pow8(m3) + 365*
-         pow4(mU3)*pow8(m3) - 9*m32*mU32*pow8(mQ3) - 3*pow4(mU3)*pow8(mQ3) +
-         279*m32*mQ32*pow8(mU3) - 106*pow4(m3)*pow8(mU3) - 125*pow4(mQ3)*pow8(
-         mU3) + 52*mQ32*power10(m3) - 308*mU32*power10(m3) - 9*m32*power10(mU3)
-         - 3*mQ32*power10(mU3)))))/(3.*mQ32*mU32*pow4(m32 - mQ32)*pow4(m32 -
-         mU32)*pow4(mQ32 - mU32))+ (-32*Xt5*(32*pow2(m32 - mQ32)*pow2(m32 -
-         mU32)*(m3*(m32 - mQ32)*mU32* logQ3U3 + (mQ32 -
-         mU32)*logQ3m3*pow3(m3))*(mQ32*(mQ32 - mU32)* mU32*(-2*m32 + mQ32 +
-         mU32)*dilog(1 - m32/mQ32) + m32*mU32*pow4(mQ3) -
-         lmQ3MR*m32*mU32*pow4(mQ3) + m32*mU32*logQ3m3*pow4(mQ3) + 2*m32*
-         mU32*logQ3U3*pow4(mQ3) - 2*lmQ3MR*m32*mU32*logQ3U3*pow4( mQ3) +
-         m32*mU32*pow2(logQ3U3)*pow4(mQ3) + m32*mQ32*pow4(mU3) -
-         lmQ3MR*m32*mQ32*pow4(mU3) + m32*mQ32*logQ3m3*pow4(mU3) - 2*m32*
-         mQ32*logQ3U3*pow4(mU3) + 2*lmQ3MR*m32*mQ32*logQ3U3*pow4( mU3) -
-         m32*mQ32*pow2(logQ3U3)*pow4(mU3) + 12*pow4(mQ3)*pow4(mU3) -
-         8*lmQ3MR*pow4(mQ3)*pow4(mU3) + 4*logQ3U3*pow4(mQ3)*pow4(mU3) -
-         2*pow2(logQ3U3)*pow4(mQ3)*pow4(mU3) + mQ32*mU32*dilog(1 - m32/
-         mU32)*(2*m32*(mQ32 - mU32) - pow4(mQ3) + pow4(mU3)) - m32*pow6(mQ3) +
-         lmQ3MR*m32*pow6(mQ3) - 6*mU32*pow6(mQ3) + 4*lmQ3MR*mU32*pow6(mQ3) -
-         m32*logQ3m3*pow6(mQ3) + 3*mU32*logQ3U3*pow6(mQ3) - 2*
-         lmQ3MR*mU32*logQ3U3*pow6(mQ3) - m32*pow6(mU3) + lmQ3MR*m32*pow6( mU3)
-         - 6*mQ32*pow6(mU3) + 4*lmQ3MR*mQ32*pow6(mU3) - m32*logQ3m3* pow6(mU3)
-         - 7*mQ32*logQ3U3*pow6(mU3) + 2*lmQ3MR*mQ32*logQ3U3*pow6(mU3) -
-         2*mQ32*pow2(logQ3U3)*pow6(mU3)) - mQ32*mU32*( 2*(mQ32 - mU32) - (mQ32
-         + mU32)*logQ3U3)*(-60*m3*(m32 - mQ32)*( m32 - msq2)*(m32 -
-         mU32)*(mQ32*(msq2 - 2*mU32) + msq2*mU32 + m32*(mQ32 - 2*msq2 +
-         mU32))*dilog(1 - m32/msq2)*pow2(mQ32 - mU32) - 60*m3*msq2*( lmQ3MR -
-         logQ3mq)*pow2(m32 - mQ32)*pow2(m32 - mU32)*pow2(mQ32 - mU32) -
-         30*m3*(m32 - mQ32)*(m32 - mU32)*(mQ32 - mU32)*(pow2(mQ32 -
-         msq2)*pow2(m32 - mU32) - pow2(m32 - mQ32)*pow2(msq2 - mU32))*pow2(
-         lmQ3MR - logQ3mq) + 2*pow2(m32 - mQ32)*pow2(m32 - mU32)*pow2( mQ32 -
-         mU32)*(-3*m3*(mQ32 + 10*msq2 + mU32) + 14*pow3(m3)) + 60*m3*(m32 -
-         mU32)*(mQ32 - mU32)*dilog(1 - msq2/mU32)*pow2(msq2 - mU32)*pow3(m32 -
-         mQ32) - 60*m3*(m32 - mQ32)*(mQ32 - mU32)*dilog(1 -
-         msq2/mQ32)*pow2(mQ32 - msq2)*pow3(m32 - mU32) + 2*m3*(m32 - mQ32)*(m32
-         - mU32)*dilog(1 - mQ32/mU32)*pow3(mQ32 - mU32)*(-(mQ32*mU32) -
-         5*m32*(mQ32 + mU32) + 5* pow4(m3) + 3*pow4(mQ3) + 3*pow4(mU3)) -
-         2*m3*(m32 - mQ32)*(mQ32 - mU32) *dilog(1 - m32/mU32)*pow3(m32 -
-         mU32)*(-7*mQ32*mU32 + m32*(-37*mQ32 + mU32) + 18*pow4(m3) +
-         22*pow4(mQ3) + 3*pow4(mU3)) + 2*m3*(m32 - mU32)*( mQ32 - mU32)*dilog(1
-         - m32/mQ32)*pow3(m32 - mQ32)*(m32*(mQ32 - 37*mU32) - 7*mQ32*mU32 +
-         18*pow4(m3) + 3*pow4(mQ3) + 22*pow4(mU3)) + 12*m3*(mQ32 -
-         mU32)*(m32*(mQ32 - mU32)*logQ3m3 + (m32 - mQ32)*mU32*logQ3U3)*(-((m32
-         - mQ32)*((m32 - mQ32)*(2*m32 - mU32)*mU32*logQ3U3 + (m32 - mU32)*((1 +
-         2*lmQ3MR)*mQ32*mU32 - 2*lmQ3MR*m32*(mQ32 + mU32) + (-1 +
-         2*lmQ3MR)*pow4(m3)))) + logQ3m3*pow4(m3)*(-2*m32*(mQ32 + mU32) +
-         2*pow4(m3) + pow4(mQ3) + pow4(mU3))) - 2*m3*(m32 - mU32)*(mQ32 -
-         mU32)*(lmQ3MR - logQ3U3)*pow2(m32 - mQ32)*(-53*m32*mQ32*mU32 -
-         30*m32*msq2*mU32 + 30*mQ32*msq2*mU32 - 16*mQ32*pow4(m3) +
-         55*mU32*pow4( m3) + 3*mU32*pow4(mQ3) - 61*m32*pow4(mU3) +
-         53*mQ32*pow4(mU3) + 5*(m32 - mQ32)*(lmQ3MR - logQ3mq)*(-(m32*mU32) -
-         12*msq2*mU32 + 6*pow4( msq) + pow4(mU3)) + 16*pow6(m3) + 3*pow6(mU3))
-         - pow2(lmQ3MR - logQ3U3)* pow3(m32 - mQ32)*(-((69*mQ32*mU32 +
-         pow4(mQ3) - 86*pow4( mU3))*pow5(m3)) + pow3(m3)*(11*mU32*pow4(mQ3) +
-         30*mU32*pow4(msq) - 60* msq2*pow4(mU3) + mQ32*(60*msq2*mU32 -
-         30*pow4(msq) + 59*pow4(mU3)) - 3* pow6(mQ3) - 99*pow6(mU3)) +
-         m3*mU32*(-10*mU32*pow4(mQ3) - 30*mU32*pow4( msq) + mQ32*(-60*msq2*mU32
-         + 30*pow4(msq) - 4*pow4(mU3)) + 60*msq2* pow4(mU3) + 3*pow6(mQ3) +
-         27*pow6(mU3)) + 18*(mQ32 - mU32)*pow7(m3)) + 2*pow2(mQ32 -
-         mU32)*pow2(lmQ3MR - logQ3m3)*pow3(m3)*(-142*m32* mQ32*mU32*(mQ32 +
-         mU32) + 87*pow4(mQ3)*pow4(mU3) + pow4(m3)*(220*mQ32* mU32 +
-         57*pow4(mQ3) + 57*pow4(mU3)) - 82*(mQ32 + mU32)*pow6(m3) + 27*
-         pow8(m3)) - (mQ32 - mU32)*(lmQ3MR - logQ3m3)*(2*(m32 - mQ32)*(m32 -
-         mU32)*(mQ32 - mU32)*pow3(m3)*(3*mU32*(10*msq2 + mU32) - 15*m32*(5*
-         mQ32 + 4*msq2 + 5*mU32) + mQ32*(30*msq2 + 59*mU32) + 85*pow4(m3) + 3*
-         pow4(mQ3)) - 10*(m32 - mQ32)*(m32 - mU32)*(mQ32 - mU32)*(lmQ3MR -
-         logQ3mq)*(-11*mQ32*mU32*pow3(m3) + 5*(mQ32 + mU32)*pow5(m3) + pow7(
-         m3)) + lmQ3MR*(m32 - mU32)*(68*pow11(m3) + 12*m3*pow4(mU3)*pow6(mQ3) +
-         pow5(m3)*(-215*mU32*pow4(mQ3) - 184*mQ32*pow4(mU3) + 3*pow6(mQ3)) +
-         pow3(m3)*(105*pow4(mQ3)*pow4(mU3) - 17*mU32*pow6(mQ3)) +
-         (353*mQ32*mU32 + 120*pow4(mQ3) + 75*pow4(mU3))*pow7(m3) - (183*mQ32 +
-         137*mU32)*pow9( m3)) - (m32 - mQ32)*(lmQ3MR - logQ3U3)*(68*pow11(m3) +
-         12*m3* pow4(mQ3)*pow6(mU3) + pow5(m3)*(-184*mU32*pow4(mQ3) -
-         215*mQ32*pow4( mU3) + 3*pow6(mU3)) + pow3(m3)*(105*pow4(mQ3)*pow4(mU3)
-         - 17*mQ32*pow6( mU3)) + (353*mQ32*mU32 + 75*pow4(mQ3) +
-         120*pow4(mU3))*pow7(m3) - (137* mQ32 + 183*mU32)*pow9(m3))) - (m32 -
-         mU32)*pow2(lmQ3MR)*(-18*(mQ32 - mU32)*pow11(m3) - 2*((30*msq2 +
-         49*mU32)*pow4(mQ3) + 15*mU32*pow4(msq) - mQ32*(30*msq2*mU32 +
-         15*pow4(msq) + 58*pow4(mU3)) + 52*pow6(mQ3) - 11*pow6(mU3))*pow7(m3) +
-         pow5(m3)*(60*pow4(msq)*pow4(mU3) - 3*pow4(mQ3) *(-20*msq2*mU32 +
-         10*pow4(msq) + 9*pow4(mU3)) + (60*msq2 + 169*mU32)* pow6(mQ3) -
-         mQ32*(30*mU32*pow4(msq) + 120*msq2*pow4(mU3) + 83*pow6(mU3) ) +
-         37*pow8(mQ3)) + (-33*mQ32*mU32 + 86*pow4(mQ3) - 37*pow4(mU3))*pow9(
-         m3) + m3*mQ32*(-30*mQ32*msq2*(msq2 + 2*mU32)*pow4(mU3) + 42*pow4(mU3)*
-         pow6(mQ3) + pow4(mQ3)*(60*msq2*pow4(mU3) - 19*pow6(mU3)) +
-         30*pow4(msq) *pow6(mU3) - 10*mU32*pow8(mQ3) + 3*power10(mQ3)) -
-         2*pow3(m3)*(15*mQ32* msq2*(msq2 - 2*mU32)*pow4(mU3) + (60*msq2*mU32 +
-         53*pow4(mU3))*pow6( mQ3) + 15*pow4(msq)*pow6(mU3) -
-         6*pow4(mQ3)*(5*mU32*pow4(msq) + 5*msq2* pow4(mU3) + 7*pow6(mU3)) +
-         17*mU32*pow8(mQ3) + 4*power10(mQ3))) + lmQ3MR*(m32 - mQ32)*(m32 -
-         mU32)*(-10*m3*(mQ32 - mU32)*(lmQ3MR - logQ3mq)*pow2(m32 -
-         mU32)*(m32*mQ32 + 12*mQ32*msq2 - pow4(mQ3) - 6* pow4(msq)) + 2*(m32 -
-         mU32)*(mQ32 - mU32)*(-(mQ32*(61*mQ32 + 30*msq2 + 53*mU32)*pow3(m3)) +
-         m3*mQ32*(53*mQ32*mU32 + 30*msq2*mU32 + 3*pow4(mQ3) + 3*pow4(mU3)) +
-         (55*mQ32 - 16*mU32)*pow5(m3) + 16*pow7(m3)) - m3*( lmQ3MR -
-         logQ3U3)*((-34*mQ32*mU32 + pow4(mQ3) + pow4(mU3))*pow6( m3) +
-         38*pow4(mU3)*pow6(mQ3) + pow4(m3)*(29*mU32*pow4(mQ3) + 59*mQ32*
-         pow4(mU3) + 9*pow6(mQ3) - pow6(mU3)) + 8*pow4(mQ3)*pow6(mU3) -
-         20*mU32* pow8(mQ3) - m32*(88*pow4(mQ3)*pow4(mU3) - 11*mU32*pow6(mQ3) +
-         9*mQ32* pow6(mU3) + 10*pow8(mQ3)) +
-         6*power10(mQ3))))))/(3.*mQ32*mU32*pow3(m32 - mQ32)*pow3(m32 -
-         mU32)*pow5(mQ32 - mU32))+ (1280*Xt6*(-2*mQ32 + 2*mU32 + (mQ32 +
-         mU32)*logQ3U3)*pow2(m3*(m32 - mQ32)*mU32*logQ3U3 + (mQ32 -
-         mU32)*logQ3m3*pow3(m3)))/( 3.*pow2(m32 - mQ32)*pow2(m32 -
-         mU32)*pow5(mQ32 - mU32));
-      }
-
+      case Limits::GENERAL:
+         return eval_regularized(
+            [&] (const std::array<double,3>& m2) {
+               return getDRbarPrimeToMSbarXtTermsGeneral(m2[0], m2[1], m2[2], msq2, xtOrder, omitLogs);
+            },
+            std::array<double,3>{p.mq2(2,2), p.mu2(2,2), pow2(p.MG)},
+            std::array<Triple,0>{}, tol_at_as);
       case Limits::MQ3_EQ_MU3: {
          const double logQ3m3 = std::log(mQ32/m32);
          const double logQ3mq = std::log(mQ32/msq2);
