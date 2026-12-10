@@ -1,5 +1,6 @@
 #include "doctest.h"
 #include "himalaya/mh2_eft/ThresholdCalculator.hpp"
+#include "himalaya/mh2_eft/ThresholdLoopFunctions.hpp"
 #include <cmath>
 
 #define CHECK_CLOSE(a,b,eps) CHECK((a) == doctest::Approx(b).epsilon(eps))
@@ -104,6 +105,52 @@ Parameters make_point_masses(double mQ3, double mU3, double mD3, double mu, doub
    return p;
 }
 
+/**
+ * Parameter point with MS = 1 TeV and given tan(beta), Xt, Xb and mu
+ * (in units of MS), with Au = Xt + mu/tan(beta), Ad = Xb + mu*tan(beta),
+ * Ae = mu*tan(beta).  The masses are not degenerate:
+ * (mQ3, mU3, mD3, mL3, mE3, mA) = (1, 1.3, 0.8, 1.2, 0.9, 0.55) MS.
+ */
+Parameters make_point_mixing(double tb, double xt, double xb, double mu)
+{
+   const double MS = 1000;
+   const double beta = std::atan(tb);
+   const double v = 245.;
+
+   Parameters p;
+   p.scale = MS;
+   p.mu    = mu*MS;
+   p.g1    = 0.448494;
+   p.g2    = 0.607902;
+   p.g3    = 1.05733;
+   p.vu    = v*std::sin(beta);
+   p.vd    = v*std::cos(beta);
+   p.mq2   = MS*MS*RM33::Identity();
+   p.mu2   = 1.69*MS*MS*RM33::Identity();
+   p.md2   = 0.64*MS*MS*RM33::Identity();
+   p.ml2   = 1.44*MS*MS*RM33::Identity();
+   p.me2   = 0.81*MS*MS*RM33::Identity();
+   p.Au.setZero();
+   p.Ad.setZero();
+   p.Ae.setZero();
+   p.Au(2,2) = xt*MS + p.mu/tb;
+   p.Ad(2,2) = xb*MS + p.mu*tb;
+   p.Ae(2,2) = p.mu*tb;
+   p.Yu.setZero();
+   p.Yd.setZero();
+   p.Ye.setZero();
+   p.Yu(2,2) = 0.8;
+   p.Yd(2,2) = 0.3;
+   p.Ye(2,2) = 0.1;
+   p.M1    = MS;
+   p.M2    = MS;
+   p.MG    = MS;
+   p.MA    = 0.55*MS;
+   p.validate(false);
+
+   return p;
+}
+
 double threshold(const Parameters& p, ThresholdCouplingOrders order)
 {
    return ThresholdCalculator(p, false).getThresholdCorrection(
@@ -188,23 +235,23 @@ TEST_CASE("test_threshold_corrections_degenerate_limits")
    };
 
    const struct { const char* name; double mQ3, mU3, mD3, mu, mA; double expected[5]; } data[] = {
-      {"mu = mQ3",                    1, 1.3, 0.8, 1, 0.55, {6564768.97525446, 37.089768878253752, -1227968.0861316516, 13764.58490315561, 11981.559050624647}},
-      {"mu = mU3",                    1, 1.3, 0.8, 1.3, 0.55, {-10878878.63163442, 32.329432523224035, -6649270.0288578243, 75887.790966136126, 14806.866290389128}},
-      {"mu = mD3",                    1, 1.3, 0.8, 0.8, 0.55, {4376391.1911122276, 42.374529120696401, -350842.46044469504, 8042.4317131944881, 10799.591008286007}},
-      {"mU3 = mQ3",                   1, 1, 0.8, 1.6, 0.55, {-134630779.07418703, -2.1063323058234723, -28991961.588710549, -170812.87362614057, 19009.113108065158}},
-      {"mD3 = mQ3",                   1, 1.3, 1, 1.6, 0.55, {-69237523.801746704, 30.602685032027339, -28991961.588710549, 165893.7296262059, 17548.243925485478}},
-      {"mA = mu",                     1, 1.3, 0.8, 1.6, 1.6, {-95568741.17589694, 30.862817545432094, -4372192.4817147866, 1133452.0358952485, 12464.598910271681}},
-      {"mA = 2 mQ3",                  1, 1.3, 0.8, 1.6, 2, {-10908430.346019862, 31.702537065860992, 10921141.10065515, 1434635.1142218287, 11411.786459935766}},
-      {"mA = mQ3 + mU3",              1, 1.3, 0.8, 1.6, 2.3, {85417199.077487999, 32.421378262298586, 25868381.991380901, 1642686.8901399341, 10797.849471731125}},
-      {"mA = mQ3 + mD3",              1, 1.3, 0.8, 1.6, 1.8, {-59158154.615607807, 31.260294408859596, 2665005.6001540684, 1287630.5318325574, 11898.492713488087}},
-      {"mA = mU3 - mQ3",              1, 1.3, 0.8, 1.6, 0.3, {-121797107.25715968, 31.832080915032447, -35842855.918445244, -12430.186643827619, 23668.277695477794}},
-      {"mA = mU3 + mD3",              1, 1.3, 0.8, 1.6, 2.1, {17912781.30291097, 31.936121471086117, 15547257.296196285, 1505586.4720185159, 11193.140715298225}},
-      {"mU3 = mQ3 = mD3",             1, 1, 1, 1.6, 0.55, {-69237523.801746704, -2.1063323058234723, -28991961.588710549, -61449.130083449942, 17643.627863182551}},
-      {"mu = mQ3 = mD3",              1, 1.3, 1, 1, 0.55, {2496946.1872033323, 37.089768878253752, -1227968.0861316516, 5937.1773889233268, 11343.718410101241}},
-      {"all degenerate",              1, 1, 1, 1, 1, {1693938.8491511361, -4.2230237180388103, -112012.45376923595, 31828.143817858293, 7269.1968034061813}},
-      {"mU3/mQ3 = sqrt(1.02/0.98)",   1, 1.0202040612204082, 0.8, 1.6, 0.55, {-134630779.07418703, 0.1493376178823754, -28991961.588710549, -146070.40729381505, 18994.199283061968}},
-      {"mu = mL3",                    1, 1.3, 0.8, 1.1401754250991380, 0.55, {4102348.3551445599, 34.417426391264954, -2770190.3833057079, 32473.210835298153, 13152.807356158724}},
-      {"mu = mE3",                    1, 1.3, 0.8, 0.83666002653407556, 0.55, {4929898.4445636268, 41.275756545931621, -447010.71486873569, 7952.0905570182402, 10971.376335858873}},
+      {"mu = mQ3",                    1, 1.3, 0.8, 1, 0.55, {6564768.97525446, 37.089768878253752, -1227968.0861316516, 190618.17147012537, 15850.170340717825}},
+      {"mu = mU3",                    1, 1.3, 0.8, 1.3, 0.55, {-10878878.63163442, 32.329432523224035, -6649270.0288578243, 233211.49088300984, 17284.575445237909}},
+      {"mu = mD3",                    1, 1.3, 0.8, 0.8, 0.55, {4376391.1911122276, 42.374529120696401, -350842.46044469504, 122742.43457694898, 14858.425382823148}},
+      {"mU3 = mQ3",                   1, 1, 0.8, 1.6, 0.55, {-134630779.07418703, -2.1063323058234723, -28991961.588710549, -445253.85625788802, 19448.331158377931}},
+      {"mD3 = mQ3",                   1, 1.3, 1, 1.6, 0.55, {-69237523.801746704, 30.602685032027339, -28991961.588710549, -57770.21580837864, 16610.243235221192}},
+      {"mA = mu",                     1, 1.3, 0.8, 1.6, 1.6, {-95568741.17589694, 30.862817545432094, -4372192.4817147866, 858928.24804743073, 12440.94112839433}},
+      {"mA = 2 mQ3",                  1, 1.3, 0.8, 1.6, 2, {-10908430.346019862, 31.702537065860992, 10921141.10065515, 1160111.3263740109, 11388.128678058415}},
+      {"mA = mQ3 + mU3",              1, 1.3, 0.8, 1.6, 2.3, {85417199.077487999, 32.421378262298586, 25868381.991380901, 1368163.1022921163, 10774.191689853775}},
+      {"mA = mQ3 + mD3",              1, 1.3, 0.8, 1.6, 1.8, {-59158154.615607807, 31.260294408859596, 2665005.6001540684, 1013106.7439847396, 11874.834931610736}},
+      {"mA = mU3 - mQ3",              1, 1.3, 0.8, 1.6, 0.3, {-121797107.25715968, 31.832080915032447, -35842855.918445244, -286953.9744916454, 23644.619913600444}},
+      {"mA = mU3 + mD3",              1, 1.3, 0.8, 1.6, 2.1, {17912781.30291097, 31.936121471086117, 15547257.296196285, 1231062.6841706981, 11169.482933420875}},
+      {"mU3 = mQ3 = mD3",             1, 1, 1, 1.6, 0.55, {-69237523.801746704, -2.1063323058234723, -28991961.588710549, -285030.27030196415, 17109.151674985058}},
+      {"mu = mQ3 = mD3",              1, 1.3, 1, 1, 0.55, {2496946.1872033323, 37.089768878253752, -1227968.0861316516, 108370.41062084241, 14072.009118774036}},
+      {"all degenerate",              1, 1, 1, 1, 1, {1693938.8491511361, -4.2230237180388103, -112012.45376923595, 134291.59341785829, 10395.721091406181}},
+      {"mU3/mQ3 = sqrt(1.02/0.98)",   1, 1.0202040612204082, 0.8, 1.6, 0.55, {-134630779.07418703, 0.1493376178823754, -28991961.588710549, -420517.10306690868, 19387.317475454752}},
+      {"mu = mL3",                    1, 1.3, 0.8, 1.1401754250991380, 0.55, {4102348.3551445599, 34.417426391264954, -2770190.3833057079, 228616.0535628319, 16525.547507469825}},
+      {"mu = mE3",                    1, 1.3, 0.8, 0.83666002653407556, 0.55, {4929898.4445636268, 41.275756545931621, -447010.71486873569, 135018.39726142623, 15043.114055338662}},
    };
 
    for (const auto& d: data) {
@@ -213,5 +260,111 @@ TEST_CASE("test_threshold_corrections_degenerate_limits")
          INFO(d.name << ", order = " << static_cast<int>(orders[i]));
          CHECK_CLOSE(threshold(p, orders[i]), d.expected[i], 5e-4);
       }
+   }
+}
+
+/// O(at*ab) threshold corrections for general masses, compared to the
+/// generic expression of FlexibleSUSY (meta/SM/HSSUSY_corrections.m,
+/// lambda2LHSSAlphaTAlphaBGeneric, without mass shifts), evaluated with
+/// Mathematica, normalized such that it is equal to LAMBDA_YT4_YB2
+/// (coefficient of gb^2 gt^4) and LAMBDA_YT2_YB4 (gb^4 gt^2)
+TEST_CASE("test_lambda_yt_yb_generic_masses")
+{
+   const struct { double tb, xt, xb, mu, yt4yb2, yt2yb4; } data[] = {
+      {10,  0.7, -0.6,  1.6, 36126.838336429595, -267753.00409105816},
+      {10, -0.7,  0.6, -1.6, 36126.838336429595, -267753.00409105816},
+      {10,  0.7, -0.6, -1.6, 30455.45569928718 , -304068.61856329703},
+      {10,  0  ,  1  ,  1.6, 19108.611853042534, -326295.07461179135},
+      {10,  0  , -1  ,  1.6, 16081.81824094889 , -188834.3869604599 },
+      {10,  0  ,  1  , -1.6, 16081.81824094889 , -188834.3869604599 },
+      { 3,  1  ,  0.5,  1.6, 1313.8326021801863, -5218.100708154808 },
+      { 3, -1  , -0.5, -1.6, 1313.8326021801863, -5218.100708154808 },
+   };
+
+   for (const auto& d: data) {
+      INFO("tb = " << d.tb << ", Xt/MS = " << d.xt << ", Xb/MS = " << d.xb << ", mu/MS = " << d.mu);
+      const auto p = make_point_mixing(d.tb, d.xt, d.xb, d.mu);
+      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::LAMBDA_YT4_YB2), d.yt4yb2, 1e-9);
+      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::LAMBDA_YT2_YB4), d.yt2yb4, 1e-9);
+   }
+}
+
+/// The threshold corrections of O(yt^n yb^m ytau^k) are invariant
+/// under (mu, At, Ab, Atau) -> -(mu, At, Ab, Atau)
+TEST_CASE("test_threshold_corrections_mu_sign_symmetry")
+{
+   const ThresholdCouplingOrders orders[] = {
+      ThresholdCouplingOrders::LAMBDA_AT,
+      ThresholdCouplingOrders::LAMBDA_YB4,
+      ThresholdCouplingOrders::LAMBDA_YTAU4,
+      ThresholdCouplingOrders::LAMBDA_YB6,
+      ThresholdCouplingOrders::LAMBDA_YT6,
+      ThresholdCouplingOrders::LAMBDA_YTAU6,
+      ThresholdCouplingOrders::LAMBDA_YT2_YB4,
+      ThresholdCouplingOrders::LAMBDA_YT4_YB2,
+      ThresholdCouplingOrders::YT_YT,
+      ThresholdCouplingOrders::YT_YB,
+      ThresholdCouplingOrders::YB_YT,
+      ThresholdCouplingOrders::YB_YB,
+      ThresholdCouplingOrders::VEV_YT2,
+      ThresholdCouplingOrders::VEV_YB2,
+   };
+
+   const struct { double tb, xt, xb, mu; } data[] = {
+      {10, 0.7, -0.6, 1.6},
+      {10, 0  ,  1  , 1.6},
+      { 3, 1  ,  0.5, 0.9},
+      {20, 2  ,  1.5, 1  },
+   };
+
+   for (const auto& d: data) {
+      const auto p1 = make_point_mixing(d.tb,  d.xt,  d.xb,  d.mu);
+      const auto p2 = make_point_mixing(d.tb, -d.xt, -d.xb, -d.mu);
+      for (const auto o: orders) {
+         INFO("order = " << static_cast<int>(o) << ", tb = " << d.tb << ", Xt/MS = " << d.xt
+              << ", Xb/MS = " << d.xb << ", mu/MS = " << d.mu);
+         CHECK_CLOSE(threshold(p1, o), threshold(p2, o), 1e-10);
+      }
+   }
+}
+
+/// 1-loop threshold corrections to yt (yb) of O(yb^2) (O(yt^2)),
+/// compared to the expression of FlexibleSUSY for yb
+/// (meta/SM/HSSUSY_corrections.m, ybMSSM, Bagnaschi et al.,
+/// arXiv:1703.08166), and the corresponding expression for yt
+/// obtained by exchanging t <-> b and tan(beta) <-> cot(beta).  The
+/// Higgs field renormalization contributes Xb^2 (Xt^2) terms only.
+TEST_CASE("test_yukawa_thresholds_yt_yb")
+{
+   using namespace himalaya::mh2_eft::threshold_loop_functions;
+
+   const struct { double tb, xt, xb, mu; } data[] = {
+      {10, 0.7, -0.6, 1.6},
+      {10, 0  ,  1  , 1.6},
+      { 3, 1  ,  0.5, 0.9},
+      {20, 2  ,  1.5, -1 },
+   };
+
+   for (const auto& d: data) {
+      INFO("tb = " << d.tb << ", Xt/MS = " << d.xt << ", Xb/MS = " << d.xb << ", mu/MS = " << d.mu);
+
+      const auto p = make_point_mixing(d.tb, d.xt, d.xb, d.mu);
+      const double sb2 = std::pow(std::sin(std::atan(d.tb)), 2);
+      const double cb2 = 1 - sb2;
+      const double mQ3 = 1, mU3 = 1.3, mD3 = 0.8, mA = 0.55; // in units of MS = Q
+      const double lmu = std::log(d.mu*d.mu), lmA = std::log(mA*mA);
+
+      const double dybyt =
+         0.25*lmu + 0.125*cb2*(2*lmA - 1) + sb2*(lmA - 1)
+         + 0.5*F6(mU3/std::abs(d.mu)) + d.xt*d.tb/(2*d.mu)*F9(mQ3/std::abs(d.mu), mU3/std::abs(d.mu))
+         - 0.25*sb2*d.xt*d.xt/(mQ3*mU3)*F5(mQ3/mU3);
+
+      const double dytyb =
+         0.25*lmu + 0.125*sb2*(2*lmA - 1) + cb2*(lmA - 1)
+         + 0.5*F6(mD3/std::abs(d.mu)) + d.xb/(d.tb*2*d.mu)*F9(mQ3/std::abs(d.mu), mD3/std::abs(d.mu))
+         - 0.25*cb2*d.xb*d.xb/(mQ3*mD3)*F5(mQ3/mD3);
+
+      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::YB_YT), dybyt, 1e-12);
+      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::YT_YB), dytyb, 1e-12);
    }
 }

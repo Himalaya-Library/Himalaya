@@ -100,3 +100,27 @@ TEST_CASE("test_2loop_mu_eq_mQ3")
    CHECK(std::isfinite(dmh2));
    CHECK_CLOSE(dmh2, calc_dmh2(mQ3*(1 + 1e-6)), 1e-4);
 }
+
+/// The 2-loop EFT correction of O((at + ab)^2) is invariant under
+/// (mu, At, Ab) -> -(mu, At, Ab).  (The O(at*as) correction is not,
+/// because the gluino mass is not flipped.)
+TEST_CASE("test_2loop_mu_sign_symmetry")
+{
+   const auto calc_dmh2 = [] (double sgn) {
+      auto p = make_point(2000, 20, 0.8, 0.3, 0.1);
+      p.mu *= sgn;
+      p.Au *= sgn;
+      p.Ad *= sgn;
+      p.Ae *= sgn;
+      p.validate(false);
+      Mh2EFTCalculator mhc(p, false);
+      for (const auto o: {CouplingOrders::YB6, CouplingOrders::YT6, CouplingOrders::YT2YB4,
+                          CouplingOrders::YB2YT4, CouplingOrders::YTAU6}) {
+         mhc.setCorrectionFlag(o, 1);
+      }
+      mhc.setCorrectionFlag(CouplingOrders::G32YT4, 0);
+      return mhc.getDeltaMh2EFT2Loop(1, 1);
+   };
+
+   CHECK_CLOSE(calc_dmh2(1), calc_dmh2(-1), 1e-10);
+}
