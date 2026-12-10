@@ -110,3 +110,27 @@ TEST_CASE("test_ab_atau_special_angles")
    CHECK(is_close(ab_atau(1., 0., s, c), ref_tau_pi2, 1e-6));
    CHECK(is_finite(ab_atau(s, c, 1., 0.)));
 }
+
+/// For fixed masses and mixing angles, the O(ab*atau) corrections
+/// S12 and S22 are proportional to mu and mu^2, respectively, for
+/// small mu, while S11 is not suppressed.
+TEST_CASE("test_ab_atau_mu_dependence")
+{
+   const double stau = 0.6, ctau = 0.8, sb = 0.1, cb = std::sqrt(0.99);
+   const double mstau12 = 4900.*4900., mstau22 = 5100.*5100.;
+   const double mu1 = 1., mu2 = 2.;
+
+   const auto dmh = [&] (double mu) {
+      return delta_mh2_2loop_ab_atau(
+         mtau2, mb2, mstau12, mstau22, msb12, msb22, stau, ctau, sb, cb,
+         scale2, mu, tanb, vev2, 0);
+   };
+
+   const auto r1 = dmh(mu1);
+   const auto r2 = dmh(mu2);
+
+   CHECK(std::abs(r1(0,0)) > 1e3*std::abs(r1(1,1)));
+   CHECK(r2(0,1)/r1(0,1) == doctest::Approx(2).epsilon(1e-2));
+   CHECK(r2(1,0)/r1(1,0) == doctest::Approx(2).epsilon(1e-2));
+   CHECK(r2(1,1)/r1(1,1) == doctest::Approx(4).epsilon(1e-2));
+}
