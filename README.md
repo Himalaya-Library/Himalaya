@@ -40,7 +40,7 @@ when using Himalaya.
 ## Requirements
 
 Himalaya requires:
-* C++ compiler
+* C++17 compiler
 * FORTRAN compiler
 * [CMake](https://cmake.org/) >= 3.10
 * [Eigen3](http://eigen.tuxfamily.org)

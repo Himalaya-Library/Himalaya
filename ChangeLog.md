@@ -4,6 +4,8 @@ Himalaya 4.3.0
 Changes
 -------
 
+ * Himalaya requires a C++17 compiler.
+
  * [commit f3dd1d8]: Calculate the 3rd generation Yukawa couplings from
    the fermion masses, if they are not given.
 
