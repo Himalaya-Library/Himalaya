@@ -1,3 +1,58 @@
+Himalaya 4.3.0
+==============
+
+Changes
+-------
+
+ * [commit f3dd1d8]: Calculate the 3rd generation Yukawa couplings from
+   the fermion masses, if they are not given.
+
+ * [commit 5aa8072]: Use only the soft-breaking squark masses in `msq`
+   of the threshold corrections.
+
+ * [commit 64600a3]: Reject inconsistent `theta`/`s2t` and |`s2t`| > 1;
+   allow negative off-diagonal soft-breaking squared masses.
+
+ * [commit 41cacd7]: LibraryLink: for `loopOrder` < 3 return hierarchy
+   -1 and set higher orders to zero; set the 3-loop EFT correction of
+   O(ab*as^2) to zero (not supported).
+
+Fixed bugs
+----------
+
+ * [commit f1ec3b8]: Fix O(ab*as^n) Higgs mass matrix corrections.
+
+ * [commit bdf6239]: Fix suitability condition of hierarchy h9q2.
+
+ * [commit b581f25]: Fix selection of the degenerate limit in the
+   H3m -> DR' shift.
+
+ * [commit 623646c]: Fix 2-loop DR' -> MS shift of Δλ.
+
+ * [commit fa6f318]: Fix O((at + ab)^2) and O(ab*atau) corrections for
+   some mixing angles (wrong sign of Xt/Xb, NaN for theta = Pi/2).
+
+ * [commit 85efa32]: Fix order of the output arguments of `taubot_`
+   (O(ab*atau) corrections).
+
+ * [commit 0df7823], [commit ba263e0], [commit d465a79],
+   [commit ad778db], [commit 8bf3644], [commit 0dd6667],
+   [commit 2425da9], [commit 09c7fe9]: Fix O(at^2), O(ab^2), O(atau^2),
+   O(at*ab) and O(at*as^n) threshold corrections for generic and
+   (nearly) degenerate masses.
+
+ * [commit 64600a3]: Fix sfermion mixing angle calculated from
+   `s2t`/`s2b`/`s2tau` for cos(2 theta) < 0.
+
+ * [commit 412fca1], [commit 7be9af6]: Fix flag handling in
+   `Mh2EFTCalculator` and `MSSM_mass_eigenstates`; fix NaN for Mt = 0.
+
+ * [commit 9efc069], [commit 7476830], [commit eff9b00]: Fix loop
+   functions and `dilog` at special arguments.
+
+ * [commit 41cacd7]: Fix crash of the LibraryLink when compiled with
+   AVX (e.g. `-march=native`).
+
 Himalaya 4.2.3
 ==============
 
