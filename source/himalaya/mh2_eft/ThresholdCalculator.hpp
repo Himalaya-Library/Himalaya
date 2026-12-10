@@ -300,12 +300,16 @@ private:
     * @return delta_lambda_yb6
     */
    double getDeltaLambdaYb6(int omitLogs) const;
+   /// getDeltaLambdaYb6 for general masses (arguments: squared masses, omitLogs)
+   double getDeltaLambdaYb6General(double, double, double, double, int) const;
    /**
     * Returns delta_lambda_yt6
     * @param omitLogs an integer key to omit all mu terms
     * @return delta_lambda_yt6
     */
    double getDeltaLambdaYt6(int omitLogs) const;
+   /// getDeltaLambdaYt6 for general masses (arguments: squared masses, omitLogs)
+   double getDeltaLambdaYt6General(double, double, double, double, int) const;
    /**
     * Returns delta_lambda_yt6 from SUSYHD
     * @param omitLogs an integer key to omit all mu terms
@@ -318,18 +322,24 @@ private:
     * @return delta_lambda_ytau6
     */
    double getDeltaLambdaYtau6(int omitLogs) const;
+   /// getDeltaLambdaYtau6 for general masses (arguments: squared masses, omitLogs)
+   double getDeltaLambdaYtau6General(double, double, double, double, int) const;
    /**
     * Returns delta_lambda_yt2_yb4
     * @param omitLogs an integer key to omit all mu terms
     * @return delta_lambda_yt2_yb4
     */
    double getDeltaLambdaYt2Yb4(int omitLogs) const;
+   /// getDeltaLambdaYt2Yb4 for general masses (arguments: squared masses, omitLogs)
+   double getDeltaLambdaYt2Yb4General(double, double, double, double, double, int) const;
    /**
     * Returns delta_lambda_yt4_yb2
     * @param omitLogs an integer key to omit all mu terms
     * @return delta_lambda_yt4_yb2
     */
    double getDeltaLambdaYt4Yb2(int omitLogs) const;
+   /// getDeltaLambdaYt4Yb2 for general masses (arguments: squared masses, omitLogs)
+   double getDeltaLambdaYt4Yb2General(double, double, double, double, double, int) const;
    /**
     * Returns delta_lambda_ytau4_yb2
     * @param omitLogs an integer key to omit all mu terms

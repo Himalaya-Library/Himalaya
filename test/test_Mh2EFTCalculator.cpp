@@ -75,3 +75,28 @@ TEST_CASE("test_2loop_yb_0")
    const double dmh2_no_yt6 = mhc.getDeltaMh2EFT2Loop(1, 1);
    CHECK(std::abs(dmh2_all - dmh2_no_yt6) > 1e-3*std::abs(dmh2_all));
 }
+
+/// 2-loop EFT correction with all Yukawa corrections enabled at mu =
+/// mQ3, where the threshold corrections for general masses are of
+/// the form 0/0
+TEST_CASE("test_2loop_mu_eq_mQ3")
+{
+   const auto calc_dmh2 = [] (double mu) {
+      auto p = make_point(2000, 10, 0.8, 0.3, 0.1);
+      p.mu = mu;
+      p.validate(false);
+      Mh2EFTCalculator mhc(p, false);
+      for (const auto o: {CouplingOrders::G32YB4, CouplingOrders::YB6, CouplingOrders::YT6,
+                          CouplingOrders::YTAU2YB4, CouplingOrders::YT2YB4, CouplingOrders::YB2YT4,
+                          CouplingOrders::YTAU4YB2, CouplingOrders::YTAU6}) {
+         mhc.setCorrectionFlag(o, 1);
+      }
+      return mhc.getDeltaMh2EFT2Loop(1, 1);
+   };
+
+   const double mQ3 = 2000;
+   const double dmh2 = calc_dmh2(mQ3);
+
+   CHECK(std::isfinite(dmh2));
+   CHECK_CLOSE(dmh2, calc_dmh2(mQ3*(1 + 1e-6)), 1e-4);
+}

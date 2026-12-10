@@ -14,6 +14,8 @@
 #include "himalaya/misc/Numerics.hpp"
 #include "himalaya/misc/Powers.hpp"
 #include "himalaya/misc/RAII.hpp"
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <limits>
@@ -124,6 +126,160 @@ double deltaxyz(double x, double y, double z) noexcept
 double phixyz(double x, double y, double z) noexcept
 {
    return threshold_loop_functions::phi_uv(x/z, y/z);
+}
+
+/// relative distance of two squared masses
+double rel_dist(double a, double b) noexcept
+{
+   const double m = std::max(std::abs(a), std::abs(b));
+   return m <= 0 ? 0 : std::abs(a - b)/m;
+}
+
+/// indices of squared masses (x,y,z) which appear in Phi(x,y,z) or Delta(x,y,z)
+struct Triple { std::size_t x, y, z; };
+
+/**
+ * relative distance of squared masses (x,y,z) from the threshold
+ * Delta(x,y,z) = 0, i.e. from sqrt(x) = sqrt(y) + sqrt(z) (or
+ * permutations), normalized such that it is approximately the
+ * relative distance of the squared masses
+ */
+double rel_dist_threshold(double x, double y, double z) noexcept
+{
+   const double a = std::sqrt(std::abs(x));
+   const double b = std::sqrt(std::abs(y));
+   const double c = std::sqrt(std::abs(z));
+   const double m = std::max({a, b, c});
+   const double d = std::min({std::abs(a - b - c), std::abs(b - a - c), std::abs(c - a - b)});
+   return m <= 0 ? 0 : 2*d/m;
+}
+
+/**
+ * Returns the smallest relative distance between two squared masses
+ * and of squared masses from the thresholds Delta(x,y,z) = 0.
+ * Marks the masses which are closer than tol in is_close.
+ */
+template <std::size_t N, std::size_t M>
+double min_rel_dist(const std::array<double,N>& m2, const std::array<Triple,M>& triples,
+                    double tol, std::array<bool,N>& is_close) noexcept
+{
+   double d = std::numeric_limits<double>::max();
+
+   for (std::size_t i = 0; i < N; ++i) {
+      for (std::size_t j = i + 1; j < N; ++j) {
+         const double dij = rel_dist(m2[i], m2[j]);
+         if (dij < tol) {
+            is_close[i] = is_close[j] = true;
+         }
+         d = std::min(d, dij);
+      }
+   }
+
+   for (const auto& t: triples) {
+      const double dt = rel_dist_threshold(m2[t.x], m2[t.y], m2[t.z]);
+      if (dt < tol) {
+         is_close[t.x] = is_close[t.y] = is_close[t.z] = true;
+      }
+      d = std::min(d, dt);
+   }
+
+   return d;
+}
+
+/**
+ * Returns f(m2), where m2 is an array of squared masses.
+ *
+ * The threshold corrections for general masses contain removable
+ * singularities for degenerate masses and at the thresholds
+ * Delta(x,y,z) = 0 of the Phi(x,y,z) functions, i.e. they are of the
+ * form 0/0 there and are numerically unstable close to these points.
+ * If two squared masses or a triple of squared masses (x,y,z) from
+ * triples are closer than tol (relative) to such a point, f(m2) is
+ * replaced by its limit: The k masses close to such points are
+ * shifted along a line, m2[i]*(1 + c[i]*t), with evenly spaced
+ * coefficients c[i] (spacing 1, centered around 0).  f is evaluated
+ * at t = +-h, +-2h, +-3h, +-4h and is extrapolated to t = 0 (Richardson
+ * extrapolation, error O(h^8)).  Among all assignments of the
+ * coefficients to the masses and several values of h, the one is
+ * chosen, whose evaluation points are farthest away from the
+ * singular points.
+ *
+ * @param f function of the squared masses
+ * @param m2 array of squared masses
+ * @param triples indices of squared masses (x,y,z) in Phi(x,y,z)
+ * @param tol minimum relative distance from singular points (the
+ *        expressions lose up to ~10 digits at a distance of 1e-2)
+ *
+ * @return f(m2) or its limit
+ */
+template <std::size_t N, std::size_t M, class F>
+double eval_regularized(const F& f, const std::array<double,N>& m2,
+                        const std::array<Triple,M>& triples, double tol = 2e-2)
+{
+   std::array<bool,N> is_close{};
+
+   if (min_rel_dist(m2, triples, tol, is_close) >= tol) {
+      return f(m2);
+   }
+
+   // indices of the masses to be shifted
+   std::array<std::size_t,N> idx{};
+   std::size_t k = 0;
+   for (std::size_t i = 0; i < N; ++i) {
+      if (is_close[i]) {
+         idx[k++] = i;
+      }
+   }
+
+   const double c0 = 0.5*(k - 1.0);
+
+   const auto shifted = [&] (const std::array<std::size_t,N>& perm, double t) {
+      std::array<double,N> m2s(m2);
+      for (std::size_t l = 0; l < k; ++l) {
+         m2s[idx[l]] = m2[idx[l]]*(1 + (perm[l] - c0)*t);
+      }
+      return m2s;
+   };
+
+   // smallest distance of the evaluation points from singular points
+   const auto min_dist = [&] (const std::array<std::size_t,N>& perm, double h) {
+      double d = std::numeric_limits<double>::max();
+      for (const double t: {h, -h, 2*h, -2*h, 3*h, -3*h, 4*h, -4*h}) {
+         std::array<bool,N> tmp{};
+         d = std::min(d, min_rel_dist(shifted(perm, t), triples, tol, tmp));
+      }
+      return d;
+   };
+
+   std::array<std::size_t,N> perm{}, best_perm{};
+   double best_d = -1, best_h = 0;
+
+   for (const double hf: {2.5, 3.0, 3.5, 4.0}) {
+      const double h = hf*tol;
+      for (std::size_t l = 0; l < k; ++l) {
+         perm[l] = l;
+      }
+      do {
+         const double d = min_dist(perm, h);
+         if (d > best_d) {
+            best_d = d;
+            best_h = h;
+            best_perm = perm;
+         }
+      } while (best_d < tol && std::next_permutation(perm.begin(), perm.begin() + k));
+      if (best_d >= tol) {
+         break;
+      }
+   }
+
+   const double h = best_h;
+   const double s1 = 0.5*(f(shifted(best_perm, h)) + f(shifted(best_perm, -h)));
+   const double s2 = 0.5*(f(shifted(best_perm, 2*h)) + f(shifted(best_perm, -2*h)));
+   const double s3 = 0.5*(f(shifted(best_perm, 3*h)) + f(shifted(best_perm, -3*h)));
+   const double s4 = 0.5*(f(shifted(best_perm, 4*h)) + f(shifted(best_perm, -4*h)));
+
+   // Lagrange extrapolation in t^2 to t = 0
+   return (56*s1 - 28*s2 + 8*s3 - s4)/35;
 }
 
 } // anonymous namespace
@@ -1078,7 +1234,6 @@ double ThresholdCalculator::getDeltaLambdaYb6(int omitLogs) const
    using std::log;
    using himalaya::dilog;
 
-   const double MR2 = pow2(p.scale);
    const double mQ32 = p.mq2(2,2);
    const double mD32 = p.md2(2,2);
    const double mQ3 = std::sqrt(mQ32);
@@ -1092,13 +1247,15 @@ double ThresholdCalculator::getDeltaLambdaYb6(int omitLogs) const
    const double Xb2 = pow2(Xb);
    const double mA2 = pow2(mA);
    const double Mu2 = pow2(Mu);
-   const double lmQ3MR = omitLogs*log(mQ32 / MR2);
-   const double lmUMR = omitLogs*log(Mu2 / MR2);
    const double eps = mQ3*0.01;
 
    if (std::abs(mD3 - mQ3) < eps && std::abs(mA - mQ3) < eps && std::abs(Mu - mQ3) < eps) {
      const double M = std::sqrt(mQ3*mD3);
-     return (30.*pow4(cbeta)*(Xb2*pow2(M)*(Xb2*(0.2 + 0.7*pow2(cbeta) - 0.1*pow2(
+     // The expression is the threshold correction in units of the
+     // MSSM Yukawa couplings; convert to units of the SM Yukawa couplings
+     // (yb_SM = yb_MSSM*cos(beta), yt_SM = yt_MSSM*sin(beta)), as in
+     // the expression for general masses below.
+     return 1/pow6(cbeta)*(30.*pow4(cbeta)*(Xb2*pow2(M)*(Xb2*(0.2 + 0.7*pow2(cbeta) - 0.1*pow2(
         sbeta)) + 0.17495808000000004*Xb*Yb*pow2(sbeta) - 0.004229546666666551*
         pow2(sbeta)*pow2(Yb)) + (Xb2*(-0.4 - 2.8*pow2(cbeta) + 
         0.5375628799999999*pow2(sbeta)) + 0.10016767999999983*Xb*Yb*pow2(sbeta)
@@ -1107,6 +1264,32 @@ double ThresholdCalculator::getDeltaLambdaYb6(int omitLogs) const
         cbeta) - 0.6699863197821283*pow2(sbeta))*pow6(M) - 0.06666666666666667*
         pow2(cbeta)*pow6(Xb)))/pow6(M);
    }
+
+   return eval_regularized(
+      [&] (const std::array<double,4>& m2) {
+         return getDeltaLambdaYb6General(m2[0], m2[1], m2[2], m2[3], omitLogs);
+      },
+      std::array<double,4>{mQ32, mD32, Mu2, mA2},
+      std::array<Triple,3>{Triple{3,0,0}, Triple{3,1,1}, Triple{3,0,1}});
+}
+
+double ThresholdCalculator::getDeltaLambdaYb6General(double mQ32, double mD32, double Mu2, double mA2, int omitLogs) const
+{
+   using std::log;
+   using himalaya::dilog;
+
+   const double MR2 = pow2(p.scale);
+   const double mQ3 = std::sqrt(mQ32);
+   const double mD3 = std::sqrt(mD32);
+   const double mA = std::sqrt(mA2);
+   const double sbeta = calcSinBeta();
+   const double cbeta = calcCosBeta();
+   const double Xb = calcXb();
+   const double Yb = calcYb();
+   const double Mu = std::copysign(std::sqrt(Mu2), p.mu);
+   const double Xb2 = pow2(Xb);
+   const double lmQ3MR = omitLogs*log(mQ32 / MR2);
+   const double lmUMR = omitLogs*log(Mu2 / MR2);
 
    return 3*(10 - 5/pow2(cbeta) - (2*mD32)/(mQ32*pow2(cbeta)) - (4*mQ32)/(mD32*
         pow2(cbeta)) + (2*mD32)/((mD32 - Mu2)*pow2(cbeta)) + (8*Mu2)/(mD32*
@@ -1379,13 +1562,32 @@ double ThresholdCalculator::getDeltaLambdaYt6_SUSYHD(int omitLogs) const
 
 double ThresholdCalculator::getDeltaLambdaYt6(int omitLogs) const
 {
+   const double mQ32 = p.mq2(2,2);
+   const double mU32 = p.mu2(2,2);
+   const double mA2 = pow2(p.MA);
+   const double Mu2 = pow2(p.mu);
+
+   if (is_equal_rel(mQ32, mU32, 0.1) &&
+       (is_equal_rel(mQ32, mA2, 0.1) || is_equal_rel(mU32, mA2, 0.1))) {
+      return getDeltaLambdaYt6_SUSYHD(omitLogs);
+   }
+
+   return eval_regularized(
+      [&] (const std::array<double,4>& m2) {
+         return getDeltaLambdaYt6General(m2[0], m2[1], m2[2], m2[3], omitLogs);
+      },
+      std::array<double,4>{mQ32, mU32, Mu2, mA2},
+      std::array<Triple,3>{Triple{3,0,0}, Triple{3,1,1}, Triple{3,0,1}},
+      3e-2); // expression is numerically unstable for nearly degenerate masses
+}
+
+double ThresholdCalculator::getDeltaLambdaYt6General(double mQ32, double mU32, double Mu2, double mA2, int omitLogs) const
+{
    using std::log;
    using himalaya::dilog;
 
    const double MR2 = pow2(p.scale);
-   double mQ32 = p.mq2(2,2);
-   double mU32 = p.mu2(2,2);
-   const double mA = p.MA;
+   const double mA = std::sqrt(mA2);
    const double sbeta = calcSinBeta();
    const double cbeta = calcCosBeta();
    const double Xt = calcXt();
@@ -1393,23 +1595,10 @@ double ThresholdCalculator::getDeltaLambdaYt6(int omitLogs) const
    const double Xt2 = pow2(Xt);
    const double Xt4 = pow2(Xt2);
    const double Xt6 = pow3(Xt2);
-   const double mA2 = pow2(mA);
-
-   if (is_equal_rel(mQ32, mU32, 0.1) &&
-       (is_equal_rel(mQ32, mA2, 0.1) || is_equal_rel(mU32, mA2, 0.1))) {
-      return getDeltaLambdaYt6_SUSYHD(omitLogs);
-   }
-
-   // shift masses to avoid degenerate limits; all logs must be
-   // calculated from the shifted masses, otherwise the
-   // cancellations between the terms below are spoiled
-   mQ32 = p.mq2(2,2) * (1.02);
-   mU32 = p.mu2(2,2) * (0.98);
    const double lmQ3MR = omitLogs*std::log(mQ32 / MR2);
    const double mQ3 = std::sqrt(mQ32);
    const double mU3 = std::sqrt(mU32);
-   const double Mu = p.mu * std::sqrt(1.03);
-   const double Mu2 = pow2(Mu);
+   const double Mu = std::copysign(std::sqrt(Mu2), p.mu);
    const double lmUMR = omitLogs*std::log(Mu2 / MR2);
 
    return (18*pow2(cbeta)*pow2(log(mA2/MR2)))/pow2(sbeta) - (288*Yt*pow2(cbeta)*
@@ -1783,20 +1972,18 @@ double ThresholdCalculator::getDeltaLambdaYtau6(int omitLogs) const
    using himalaya::dilog;
 
    const double MR2 = pow2(p.scale);
-   const double lMR = omitLogs*log(MR2);
    const double mL32 = p.ml2(2,2);
    const double mE32 = p.me2(2,2);
    const double mL3 = std::sqrt(mL32);
    const double mE3 = std::sqrt(mE32);
-   const double mA = p.MA;
    const double sbeta = calcSinBeta();
    const double cbeta = calcCosBeta();
    const double sbe = sbeta;
    const double cbe = cbeta;
    const double Xtau = calcXtau();
-   const double Ytau = calcYtau();
-   const double Mu = p.mu;
 
+   const double mA2 = pow2(p.MA);
+   const double Mu2 = pow2(p.mu);
    if (std::abs(mE3 - mL3) < 0.1*mE3) {
      const double lMS = log(mL32/MR2);
      const double M = mL3;
@@ -1815,6 +2002,30 @@ double ThresholdCalculator::getDeltaLambdaYtau6(int omitLogs) const
      + (lMS*(1.5 - 1.5*pow2(sbe)) + pow2(cbe)*(1.5*lMS - 0.12437120000000013
      *pow2(sbe)) - 3.*pow4(cbe))*pow6(Xtau)))/pow6(M);
    }
+   return eval_regularized(
+      [&] (const std::array<double,4>& m2) {
+         return getDeltaLambdaYtau6General(m2[0], m2[1], m2[2], m2[3], omitLogs);
+      },
+      std::array<double,4>{mL32, mE32, Mu2, mA2},
+      std::array<Triple,3>{Triple{3,0,0}, Triple{3,1,1}, Triple{3,0,1}});
+}
+
+double ThresholdCalculator::getDeltaLambdaYtau6General(double mL32, double mE32, double Mu2, double mA2, int omitLogs) const
+{
+   using std::log;
+   using himalaya::dilog;
+
+   const double MR2 = pow2(p.scale);
+   const double lMR = omitLogs*log(MR2);
+   const double mL3 = std::sqrt(mL32);
+   const double mE3 = std::sqrt(mE32);
+   const double mA = std::sqrt(mA2);
+   const double sbeta = calcSinBeta();
+   const double cbeta = calcCosBeta();
+   const double Xtau = calcXtau();
+   const double Ytau = calcYtau();
+   const double Mu = std::copysign(std::sqrt(Mu2), p.mu);
+
    return 2*(5 + lMR*(10 - 8*log(mE3)) - 8*log(mE3) - 12*(1 + lMR)*log(mL3) + 5*
         pow2(lMR) + 8*pow2(log(mE3)) + 12*pow2(log(mL3)) - (pow2(Xtau)*(-36*
         pow2(mE3)*(pow2(mE3) - pow2(mL3))*pow2(mL3)*pow2(log(mE3)) - 4*pow2(
@@ -2198,7 +2409,6 @@ double ThresholdCalculator::getDeltaLambdaYt2Yb4(int omitLogs) const
    using std::log;
    using himalaya::dilog;
 
-   const double MR2 = pow2(p.scale);
    const double mQ32 = p.mq2(2,2);
    const double mD32 = p.md2(2,2);
    const double mU32 = p.mu2(2,2);
@@ -2217,13 +2427,17 @@ double ThresholdCalculator::getDeltaLambdaYt2Yb4(int omitLogs) const
    const double Xt2 = pow2(Xt);
    const double mA2 = pow2(mA);
    const double Xb2 = pow2(Xb);
-   const double lmQ3MR = omitLogs*log(mQ32 / MR2);
-   const double lmUMR = omitLogs*log(Mu2 / MR2);
    const double eps = mQ3*0.01;
 
-   if (std::abs(mU3 - mQ3) < eps && std::abs(mD3 - mQ3) < eps && std::abs(Mu - mQ3) < eps) {
+   // note: the degenerate expression is valid for mA = mQ3 only
+   if (std::abs(mU3 - mQ3) < eps && std::abs(mD3 - mQ3) < eps && std::abs(Mu - mQ3) < eps &&
+       std::abs(mA - mQ3) < eps) {
      const double M = std::sqrt(mQ3*mD3);
-     return (2.675765602178715*pow2(cbeta)*(cbeta*(1.4948992530373513*sbeta*pow3(M)*
+     // The expression is the threshold correction in units of the
+     // MSSM Yukawa couplings; convert to units of the SM Yukawa couplings
+     // (yb_SM = yb_MSSM*cos(beta), yt_SM = yt_MSSM*sin(beta)), as in
+     // the expression for general masses below.
+     return 1/(pow4(cbeta)*pow2(sbeta))*(2.675765602178715*pow2(cbeta)*(cbeta*(1.4948992530373513*sbeta*pow3(M)*
         pow3(Xb) - 8.96939551822411*sbeta*Xt*pow5(M)) + pow4(cbeta)*(Xb2*pow2(
         M)*(-0.3737248132593378*Xb2 - 0.34273774426277803*Xb*Yt - 
         0.514106616394167*pow2(Yt)) + (3.5039051224688698*Xb2 + 
@@ -2249,6 +2463,36 @@ double ThresholdCalculator::getDeltaLambdaYt2Yb4(int omitLogs) const
         5.0462249716513705*Yb + 5.0462249716513705*Yt))*pow2(sbeta)*pow4(M) + (
         8.969395518224111 + 6.242348879556027*pow2(sbeta))*pow6(M))))/pow6(M);
    }
+
+   return eval_regularized(
+      [&] (const std::array<double,5>& m2) {
+         return getDeltaLambdaYt2Yb4General(m2[0], m2[1], m2[2], m2[3], m2[4], omitLogs);
+      },
+      std::array<double,5>{mQ32, mU32, mD32, Mu2, mA2},
+      std::array<Triple,4>{Triple{4,0,0}, Triple{4,0,1}, Triple{4,0,2}, Triple{4,1,2}});
+}
+
+double ThresholdCalculator::getDeltaLambdaYt2Yb4General(double mQ32, double mU32, double mD32, double Mu2, double mA2, int omitLogs) const
+{
+   using std::log;
+   using himalaya::dilog;
+
+   const double MR2 = pow2(p.scale);
+   const double mQ3 = std::sqrt(mQ32);
+   const double mU3 = std::sqrt(mU32);
+   const double mD3 = std::sqrt(mD32);
+   const double mA = std::sqrt(mA2);
+   const double sbeta = calcSinBeta();
+   const double cbeta = calcCosBeta();
+   const double Xt = calcXt();
+   const double Yt = calcYt();
+   const double Xb = calcXb();
+   const double Yb = calcYb();
+   const double Mu = std::copysign(std::sqrt(Mu2), p.mu);
+   const double Xt2 = pow2(Xt);
+   const double Xb2 = pow2(Xb);
+   const double lmQ3MR = omitLogs*log(mQ32 / MR2);
+   const double lmUMR = omitLogs*log(Mu2 / MR2);
 
    return -6 + (48*Xb*std::abs(Mu)*(dilog(1 - Mu2/mD32) - dilog(1 - Mu2/mQ32)))/(cbeta*(
         mD32 - mQ32)*sbeta) + (48*Xt*std::abs(Mu)*((mQ32 + Mu2)*(Mu2 - mU32)*dilog(1
@@ -2598,7 +2842,6 @@ double ThresholdCalculator::getDeltaLambdaYt4Yb2(int omitLogs) const
    using std::log;
    using himalaya::dilog;
 
-   const double MR2 = pow2(p.scale);
    const double mQ32 = p.mq2(2,2);
    const double mD32 = p.md2(2,2);
    const double mU32 = p.mu2(2,2);
@@ -2618,13 +2861,17 @@ double ThresholdCalculator::getDeltaLambdaYt4Yb2(int omitLogs) const
    const double Xt4 = pow2(Xt2);
    const double mA2 = pow2(mA);
    const double Xb2 = pow2(Xb);
-   const double lmQ3MR = omitLogs*std::log(mQ32 / MR2);
-   const double lmUMR  = omitLogs*std::log(Mu2 / MR2);
    const double eps = mQ3*0.01;
 
-   if (std::abs(mU3 - mQ3) < eps && std::abs(mD3 - mQ3) < eps && std::abs(Mu - mQ3) < eps) {
+   // note: the degenerate expression is valid for mA = mQ3 only
+   if (std::abs(mU3 - mQ3) < eps && std::abs(mD3 - mQ3) < eps && std::abs(Mu - mQ3) < eps &&
+       std::abs(mA - mQ3) < eps) {
      const double M = std::sqrt(mQ3*mU3);
-     return (2.675765602178715*pow2(sbeta)*(cbeta*M*sbeta*(-0.7474496265186756*Xb*Xt4
+     // The expression is the threshold correction in units of the
+     // MSSM Yukawa couplings; convert to units of the SM Yukawa couplings
+     // (yb_SM = yb_MSSM*cos(beta), yt_SM = yt_MSSM*sin(beta)), as in
+     // the expression for general masses below.
+     return 1/(pow2(cbeta)*pow4(sbeta))*(2.675765602178715*pow2(sbeta)*(cbeta*M*sbeta*(-0.7474496265186756*Xb*Xt4
         + (8.96939551822411*Xb + 1.4948992530373513*Xt)*Xt2*pow2(M) - 
         8.96939551822411*Xb*pow4(M)) + pow4(cbeta)*(Yt*(1.4948992530373513*Xb*
         Xt2 + Xb2*(1.4948992530373513*Xt + 0.7474496265186756*Yt) + 
@@ -2649,6 +2896,37 @@ double ThresholdCalculator::getDeltaLambdaYt4Yb2(int omitLogs) const
         (-2.2423488795560274 + 9.530922730763425*pow2(sbeta))))*pow4(M) + (-
         17.93879103644822 + 6.242348879556027*pow2(sbeta))*pow6(M))))/pow6(M);
    }
+
+   return eval_regularized(
+      [&] (const std::array<double,5>& m2) {
+         return getDeltaLambdaYt4Yb2General(m2[0], m2[1], m2[2], m2[3], m2[4], omitLogs);
+      },
+      std::array<double,5>{mQ32, mU32, mD32, Mu2, mA2},
+      std::array<Triple,4>{Triple{4,0,0}, Triple{4,0,1}, Triple{4,0,2}, Triple{4,1,2}});
+}
+
+double ThresholdCalculator::getDeltaLambdaYt4Yb2General(double mQ32, double mU32, double mD32, double Mu2, double mA2, int omitLogs) const
+{
+   using std::log;
+   using himalaya::dilog;
+
+   const double MR2 = pow2(p.scale);
+   const double mQ3 = std::sqrt(mQ32);
+   const double mU3 = std::sqrt(mU32);
+   const double mD3 = std::sqrt(mD32);
+   const double mA = std::sqrt(mA2);
+   const double sbeta = calcSinBeta();
+   const double cbeta = calcCosBeta();
+   const double Xt = calcXt();
+   const double Yt = calcYt();
+   const double Xb = calcXb();
+   const double Yb = calcYb();
+   const double Mu = std::copysign(std::sqrt(Mu2), p.mu);
+   const double Xt2 = pow2(Xt);
+   const double Xt4 = pow2(Xt2);
+   const double Xb2 = pow2(Xb);
+   const double lmQ3MR = omitLogs*std::log(mQ32 / MR2);
+   const double lmUMR  = omitLogs*std::log(Mu2 / MR2);
 
    return -4 + (48*Xb*std::abs(Mu)*((mD32 + Mu2)*(-mQ32 + Mu2)*dilog(1 - Mu2/mD32) + (
         mD32 - Mu2)*(mQ32 + Mu2)*dilog(1 - Mu2/mQ32)))/(cbeta*(mD32 - mQ32)*(
