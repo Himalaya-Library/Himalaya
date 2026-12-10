@@ -44,8 +44,8 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
    {
       const double delta_mh_3l = mhc.getDeltaMh2EFT3Loop(1, 1);
       const double susy_logs_3l = mhc.getDeltaMh2EFT3Loop(0, 1);
-      CHECK_CLOSE(delta_mh_3l, 136.6811130551, eps);
-      CHECK_CLOSE(susy_logs_3l, 11.7401841057, eps);
+      CHECK_CLOSE(delta_mh_3l, 136.6529589786, eps);
+      CHECK_CLOSE(susy_logs_3l, 11.73619005468, eps);
    }
 
    // check threshold corrections
@@ -53,7 +53,7 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
 
       const double g3as = tc.getThresholdCorrection(ThresholdCouplingOrders::G3_AS,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(g3as, -0.1731100882, eps);
+      CHECK_CLOSE(g3as, -0.171786700918, eps);
 
       // general mass case
       tc.setLimit(Limits::GENERAL);
@@ -62,7 +62,7 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
       CHECK_CLOSE(ytas_lim_gen, -3.215927532, eps);
       const double ytas2_lim_gen = tc.getThresholdCorrection(ThresholdCouplingOrders::YT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(ytas2_lim_gen, -55.89911582, eps);
+      CHECK_CLOSE(ytas2_lim_gen, -55.88391497369, eps);
       const double lamat_lim_gen = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT,
 	 RenSchemes::TEST, 1);
       CHECK_CLOSE(lamat_lim_gen, 14.31721183, eps);
@@ -71,9 +71,9 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
       CHECK_CLOSE(lamatas_lim_gen, -87.06409990, eps);
       const double lamatas2_lim_gen = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(lamatas2_lim_gen, 207.7550117585, eps);
+      CHECK_CLOSE(lamatas2_lim_gen, 207.7105974796, eps);
       const double drToMsShift_gen = tc.getDRbarPrimeToMSbarShift(3, 1);
-      CHECK_CLOSE(drToMsShift_gen, -4573.1448163138, eps);
+      CHECK_CLOSE(drToMsShift_gen, -4571.871239696, eps);
 
       // mQ3 = m3
       tc.setLimit(Limits::MQ3_EQ_M3);
@@ -82,15 +82,15 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
       CHECK_CLOSE(ytas_lim_mq3_m3, -2.975633850, eps);
       const double ytas2_lim_mq3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::YT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(ytas2_lim_mq3_m3, -54.3868694883, eps);
+      CHECK_CLOSE(ytas2_lim_mq3_m3, -54.37151769761, eps);
       const double lamatas_lim_mq3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT_AS,
 	 RenSchemes::TEST, 1);
       CHECK_CLOSE(lamatas_lim_mq3_m3, -71.71873062, eps);
       const double lamatas2_lim_mq3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(lamatas2_lim_mq3_m3, 71.0964678625, eps);
+      CHECK_CLOSE(lamatas2_lim_mq3_m3, 71.05926416025, eps);
       const double drToMsShift_mq3_m3 = tc.getDRbarPrimeToMSbarShift(3, 1);
-      CHECK_CLOSE(drToMsShift_mq3_m3, -4475.2303977325, eps);
+      CHECK_CLOSE(drToMsShift_mq3_m3, -4473.95665768, eps);
 
       // mQ3 = mU3
       tc.setLimit(Limits::MQ3_EQ_MU3);
@@ -99,7 +99,7 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
       CHECK_CLOSE(ytas_lim_mq3_mu3, -3.187793781, eps);
       const double ytas2_lim_mq3_mu3 = tc.getThresholdCorrection(ThresholdCouplingOrders::YT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(ytas2_lim_mq3_mu3, -55.529811961, eps);
+      CHECK_CLOSE(ytas2_lim_mq3_mu3, -55.51514589369, eps);
       const double lamat_lim_mq3_mu3 = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT,
 	 RenSchemes::TEST, 1);
       CHECK_CLOSE(lamat_lim_mq3_mu3, 14.35556635, eps);
@@ -108,9 +108,9 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
       CHECK_CLOSE(lamatas_lim_mq3_mu3, -102.3684261, eps);
       const double lamatas2_lim_mq3_mu3 = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(lamatas2_lim_mq3_mu3, 231.382248943, eps);
+      CHECK_CLOSE(lamatas2_lim_mq3_mu3, 231.3308171127, eps);
       const double drToMsShift_mq3_mu3 = tc.getDRbarPrimeToMSbarShift(3, 1);
-      CHECK_CLOSE(drToMsShift_mq3_mu3, -4044.3655622086, eps);
+      CHECK_CLOSE(drToMsShift_mq3_mu3, -4043.209116485, eps);
 
       // mq3 = mu3 = m3
       tc.setLimit(Limits::MQ3_EQ_MU3_EQ_M3);
@@ -119,15 +119,15 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
       CHECK_CLOSE(ytas_lim_mq3_mu3_m3, -2.957820456, eps);
       const double ytas2_lim_mq3_mu3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::YT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(ytas2_lim_mq3_mu3_m3, -53.982275575, eps);
+      CHECK_CLOSE(ytas2_lim_mq3_mu3_m3, -53.96753176702, eps);
       const double lamatas_lim_mq3_mu3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT_AS,
 	 RenSchemes::TEST, 1);
       CHECK_CLOSE(lamatas_lim_mq3_mu3_m3, -87.55800303, eps);
       const double lamatas2_lim_mq3_mu3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(lamatas2_lim_mq3_mu3_m3, 102.8713758798, eps);
+      CHECK_CLOSE(lamatas2_lim_mq3_mu3_m3, 102.8273267813, eps);
       const double drToMsShift_mq3_mu3_m3 = tc.getDRbarPrimeToMSbarShift(3, 1);
-      CHECK_CLOSE(drToMsShift_mq3_mu3_m3, -3974.9639012363, eps);
+      CHECK_CLOSE(drToMsShift_mq3_mu3_m3, -3973.807428609, eps);
 
       // mU3 = m3
       tc.setLimit(Limits::MU3_EQ_M3);
@@ -136,15 +136,15 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
       CHECK_CLOSE(ytas_lim_mu3_m3, -2.747511273, eps);
       const double ytas2_lim_mu3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::YT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(ytas2_lim_mu3_m3, -52.7089852536, eps);
+      CHECK_CLOSE(ytas2_lim_mu3_m3, -52.69365102607, eps);
       const double lamatas_lim_mu3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT_AS,
 	 RenSchemes::TEST, 1);
       CHECK_CLOSE(lamatas_lim_mu3_m3, -61.18314361, eps);
       const double lamatas2_lim_mu3_m3 = tc.getThresholdCorrection(ThresholdCouplingOrders::LAMBDA_AT_AS2,
 	 RenSchemes::TEST, 1);
-      CHECK_CLOSE(lamatas2_lim_mu3_m3, -32.4017074174, eps);
+      CHECK_CLOSE(lamatas2_lim_mu3_m3, -32.4327961036, eps);
       const double drToMsShift_mu3_m3 = tc.getDRbarPrimeToMSbarShift(3, 1);
-      CHECK_CLOSE(drToMsShift_mu3_m3, -4323.0510347014, eps);
+      CHECK_CLOSE(drToMsShift_mu3_m3, -4321.790549123, eps);
 
       // degenerate mass case
       tc.setLimit(Limits::DEGENERATE);
@@ -152,7 +152,7 @@ void _test_EFT_expressions(const himalaya::Parameters& p)
 	 RenSchemes::TEST, 1);
       CHECK_CLOSE(ytas2_lim_degen, -52.81677866, eps);
       const double drToMsShift_degen = tc.getDRbarPrimeToMSbarShift(3, 1);
-      CHECK_CLOSE(drToMsShift_degen, -3900.7300573389, eps);
+      CHECK_CLOSE(drToMsShift_degen, -3900.51226286, eps);
    }
 }
 

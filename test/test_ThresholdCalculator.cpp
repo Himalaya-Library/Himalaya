@@ -329,6 +329,50 @@ TEST_CASE("test_threshold_corrections_scale_invariance")
 /// expressions for general masses are of the form 0/0.  The reference
 /// values are the limits of the expressions for general masses,
 /// calculated with 250 digits.  (mL3^2 = 1.3 MS^2, mE3^2 = 0.7 MS^2)
+/// The threshold corrections that depend on the squark mass msq of
+/// the first two generations and the sbottoms are invariant under a
+/// common rescaling of all mass parameters, because msq is built from
+/// the soft-breaking parameters only (D-terms and the bottom mass
+/// broke this before at O(v^2/MS^2)).
+TEST_CASE("test_msq_threshold_corrections_scale_invariance")
+{
+   const ThresholdCouplingOrders orders[] = {
+      ThresholdCouplingOrders::G3_AS,
+      ThresholdCouplingOrders::YT_AS2,
+      ThresholdCouplingOrders::LAMBDA_AT_AS2,
+   };
+
+   const struct { double ru, ma, mu; } data[] = {
+      {1.2, 1.0, 1.0},
+      {0.5, 0.3, 0.8},
+      {2.0, 1.4, 1.3},
+   };
+
+   for (const auto order: orders) {
+      for (const auto& d: data) {
+         const auto p1 = make_point(1000, d.ru, d.ma, 10, 1.5, d.mu);
+         const auto p2 = make_point(10000, d.ru, d.ma, 10, 1.5, d.mu);
+         const double t1 = threshold(p1, order);
+         const double t2 = threshold(p2, order);
+         INFO("order = " << static_cast<int>(order) << ", mU3^2/mQ3^2 = " << d.ru
+              << ", mA/MS = " << d.ma << ", mu/MS = " << d.mu);
+         CHECK(std::isfinite(t1));
+         CHECK_CLOSE(t1, t2, 1e-10);
+      }
+   }
+
+   // DR' -> MS-bar shift of the 3-loop correction to lambda
+   for (const auto& d: data) {
+      const auto p1 = make_point(1000, d.ru, d.ma, 10, 1.5, d.mu);
+      const auto p2 = make_point(10000, d.ru, d.ma, 10, 1.5, d.mu);
+      const double t1 = ThresholdCalculator(p1, false).getDRbarPrimeToMSbarShift(3, 1, 1);
+      const double t2 = ThresholdCalculator(p2, false).getDRbarPrimeToMSbarShift(3, 1, 1);
+      INFO("DR' -> MS-bar shift, mU3^2/mQ3^2 = " << d.ru << ", mA/MS = " << d.ma << ", mu/MS = " << d.mu);
+      CHECK_CLOSE(t1, t2, 1e-10);
+   }
+}
+
+
 TEST_CASE("test_threshold_corrections_degenerate_limits")
 {
    const ThresholdCouplingOrders orders[] = {
@@ -742,13 +786,13 @@ TEST_CASE("test_at_as_threshold_corrections_near_degenerate_masses")
       double mQ3, mU3, m3, msq, xt;
       double expected[7]; // orders[] and getDRbarPrimeToMSbarShift(3,1,1)
    } data[] = {
-      {1  , 1.006, 1.6  , 1.3, 2    , {-1.100129251405954, 11.547041931575535, 31.97573000167872, 71.408745410635603, 1129.7479001390129, 0.99402511384024095, -4672.4085768784525}},
-      {1.4, 1    , 1.009, 1.3, -2.45, {4.2171335196848903, 81.714601058092668, 36.957368033069976, 56.840710336198526, 9275.1436435039213, 1.0362880566917996, -13081.369776894069}},
-      {1  , 1.4  , 0.995, 1.3, 2    , {-0.42058979981311784, 20.083296098359238, 29.881544060866155, -45.286947352737357, 2423.2079522632575, 0.69057096655846706, -4736.6964369803527}},
-      {1  , 1.009, 0.991, 1.5, 2    , {-1.3093153647904723, 7.4661104292148037, 31.963396510322127, 40.186343838239225, 234.21723623990599, 0.99105640961509245, -4461.0180538071691}},
-      {1  , 1.009, 0.991, 1  , 2    , {-1.3093153647904723, 8.0461656712310177, 31.963396510322127, 40.186343838239225, 55.874542258142945, 0.99105640961509245, -4169.8624025473009}},
-      {1  , 1.002, 0.998, 1  , -2.45, {4.5934675551991502, 76.533545559652481, 36.0238956168428, 95.801156487290612, 5757.5215450592532, 1.4976279469524563, -21166.233175546313}},
-      {1  , 1    , 1    , 1  , 2    , {-1.3333333466666666, 8.0554447699738194, 32.000000020000002, 42.666668266666662, 21.354588895648693, 1.000000005, -4220.479837012881}},
+      {1  , 1.006, 1.6  , 1.3, 2    , {-1.100129251405954, 11.546716312529668, 31.97573000167872, 71.408745410635603, 1129.6733250912987, 0.99402511384024095, -4672.2650118838956}},
+      {1.4, 1    , 1.009, 1.3, -2.45, {4.2171335196848903, 81.713546949205096, 36.957368033069976, 56.840710336198526, 9275.0374881753414, 1.0362880566917996, -13081.213928373612}},
+      {1  , 1.4  , 0.995, 1.3, 2    , {-0.42058979981311784, 20.083118308608896, 29.881544060866155, -45.286947352737357, 2423.1859279772907, 0.69057096655846706, -4736.6662531125003}},
+      {1  , 1.009, 0.991, 1.5, 2    , {-1.3093153647904723, 7.4661614547233901, 31.963396510322127, 40.186343838239225, 234.19233921570006, 0.99105640961509245, -4460.9777889305669}},
+      {1  , 1.009, 0.991, 1  , 2    , {-1.3093153647904723, 8.0462762673038153, 31.963396510322127, 40.186343838239225, 55.854231807313091, 0.99105640961509245, -4169.8286778078127}},
+      {1  , 1.002, 0.998, 1  , -2.45, {4.5934675551991502, 76.531688115814092, 36.0238956168428, 95.801156487290612, 5757.3478435089619, 1.4976279469524563, -21165.886519421412}},
+      {1  , 1    , 1    , 1  , 2    , {-1.3333333466666666, 8.0555554025925939, 32.000000020000002, 42.666668266666662, 21.333345670484672, 1.000000005, -4220.4444317555553}},
    };
 
    for (const auto& d: data) {

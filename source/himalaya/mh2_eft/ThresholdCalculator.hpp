@@ -395,7 +395,7 @@ private:
    /// calculate Ytau
    double calcYtau() const;
    Parameters p{}; ///< Himalaya input parameters
-   double msq2{};  ///< average squared squark mass of the first two generations and the sbottoms
+   double msq2{};  ///< average squared soft-breaking squark mass parameter of the first two generations and the sbottoms (geometric mean)
    int xtOrderLambdaAtAs2 = 6; ///< flag to truncate the Xt order of delta_lambda_at_as2 at a given power starting at 4
 };
 

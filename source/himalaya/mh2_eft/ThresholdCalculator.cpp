@@ -40,6 +40,28 @@ namespace {
  */
 constexpr double tol_at_as = 5e-2;
 
+/**
+ * Calculates the geometric mean of the squared soft-breaking squark
+ * mass parameters of the first two generations and of the sbottoms,
+ * msq^2, which enters the threshold corrections for g3 and the
+ * O(at*as^2) threshold corrections.  As the threshold corrections are
+ * derived in the unbroken phase, electroweak D-terms and the bottom
+ * quark mass are not included.
+ *
+ * @param p parameters
+ * @return squared average squark mass parameter msq^2
+ */
+double calc_msq2_soft(const Parameters& p) noexcept
+{
+   return std::pow(
+        p.mq2(0,0)*p.mu2(0,0) // sup L, sup R
+       *p.mq2(0,0)*p.md2(0,0) // sdown L, sdown R
+       *p.mq2(1,1)*p.mu2(1,1) // scharm L, scharm R
+       *p.mq2(1,1)*p.md2(1,1) // sstrange L, sstrange R
+       *p.mq2(2,2)*p.md2(2,2), // sbottom L, sbottom R
+       0.1);
+}
+
 double deltaxyz(double x, double y, double z) noexcept
 {
    return threshold_loop_functions::delta_xyz(x, y, z);
@@ -413,7 +435,7 @@ using namespace threshold_loop_functions;
  */
 ThresholdCalculator::ThresholdCalculator(
    const Parameters& p_, bool verbose, bool /* check */)
-   : p(p_), msq2(p.calculateMsq2())
+   : p(p_), msq2(calc_msq2_soft(p))
 {
    p.validate(verbose);
 }
