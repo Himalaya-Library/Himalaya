@@ -20,6 +20,7 @@
 #include <complex>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 /**
  * @file ThresholdCalculator.cpp
@@ -195,20 +196,28 @@ double min_rel_dist(const std::array<double,N>& m2, const std::array<Triple,M>& 
  * form 0/0 there and are numerically unstable close to these points.
  * If two squared masses or a triple of squared masses (x,y,z) from
  * triples are closer than tol (relative) to such a point, f(m2) is
- * replaced by its limit: The k masses close to such points are
- * shifted along a line, m2[i]*(1 + c[i]*t), with evenly spaced
- * coefficients c[i] (spacing 1, centered around 0).  f is evaluated
- * at t = +-h, +-2h, +-3h, +-4h and is extrapolated to t = 0 (Richardson
- * extrapolation, error O(h^8)).  Among all assignments of the
- * coefficients to the masses and several values of h, the one is
- * chosen, whose evaluation points are farthest away from the
- * singular points.
+ * replaced by its limit: The squared masses are shifted along a line,
+ * m2[i]*(1 + c[i]*t).  f is evaluated at t = +-h, +-2h, ..., +-8h and
+ * is extrapolated to t = 0 (Lagrange extrapolation in t^2, error
+ * O((8*h*max|c|)^16)).  The line (c, h) is chosen such that all
+ * evaluation points are at least 1.5*tol away from the singular
+ * points, with the smallest shifts 8*h*max_i|c[i]| (to minimize the
+ * extrapolation error).  First, only the k masses close to singular
+ * points are shifted, with evenly spaced coefficients c[i] (spacing 1,
+ * centered around 0) in all possible assignments.  If no such line
+ * exists (e.g. because another mass is within the range of the
+ * shifts), all masses within a relative distance of 0.3 from another
+ * mass or a threshold are shifted, with coefficients c[i] in {0,
+ * +-1/2, +-1}.  If there is still no such line, the line with the
+ * (approximately) largest distance of the evaluation points from the
+ * singular points is chosen.
  *
  * @param f function of the squared masses
  * @param m2 array of squared masses
  * @param triples indices of squared masses (x,y,z) in Phi(x,y,z)
- * @param tol minimum relative distance from singular points (the
- *        expressions lose up to ~10 digits at a distance of 1e-2)
+ * @param tol relative distance from singular points, below which
+ *        f(m2) is replaced by its limit (the expressions lose up to
+ *        ~10 digits at a distance of 1e-2)
  *
  * @return f(m2) or its limit
  */
@@ -222,64 +231,237 @@ double eval_regularized(const F& f, const std::array<double,N>& m2,
       return f(m2);
    }
 
-   // indices of the masses to be shifted
-   std::array<std::size_t,N> idx{};
-   std::size_t k = 0;
-   for (std::size_t i = 0; i < N; ++i) {
-      if (is_close[i]) {
-         idx[k++] = i;
-      }
-   }
+   constexpr int n = 8;            // number of evaluation points t > 0
+   constexpr double max_ext = 0.6; // maximum relative shift n*h*max|c|
+   constexpr std::size_t n_pairs = N*(N - 1)/2;
 
-   const double c0 = 0.5*(k - 1.0);
-
-   const auto shifted = [&] (const std::array<std::size_t,N>& perm, double t) {
+   const auto shifted = [&] (const std::array<double,N>& c, double t) {
       std::array<double,N> m2s(m2);
-      for (std::size_t l = 0; l < k; ++l) {
-         m2s[idx[l]] = m2[idx[l]]*(1 + (perm[l] - c0)*t);
+      for (std::size_t i = 0; i < N; ++i) {
+         m2s[i] = m2[i]*(1 + c[i]*t);
       }
       return m2s;
    };
 
    // smallest distance of the evaluation points from singular points
-   const auto min_dist = [&] (const std::array<std::size_t,N>& perm, double h) {
+   // (stops as soon as it is below cut)
+   const auto min_dist = [&] (const std::array<double,N>& c, double h, double cut) {
       double d = std::numeric_limits<double>::max();
-      for (const double t: {h, -h, 2*h, -2*h, 3*h, -3*h, 4*h, -4*h}) {
-         std::array<bool,N> tmp{};
-         d = std::min(d, min_rel_dist(shifted(perm, t), triples, tol, tmp));
+      for (int j = 1; j <= n && d >= cut; ++j) {
+         for (const double t: {j*h, -j*h}) {
+            std::array<bool,N> tmp{};
+            d = std::min(d, min_rel_dist(shifted(c, t), triples, tol, tmp));
+         }
       }
       return d;
    };
 
-   std::array<std::size_t,N> perm{}, best_perm{};
-   double best_d = -1, best_h = 0;
+   struct Line {
+      std::array<double,N> c{}; // coefficients
+      double h{0};              // step size
+      double ext{std::numeric_limits<double>::max()}; // maximum shift
+   };
 
-   for (const double hf: {2.5, 3.0, 3.5, 4.0}) {
-      const double h = hf*tol;
-      for (std::size_t l = 0; l < k; ++l) {
-         perm[l] = l;
+   // Searches for the smallest h, such that all evaluation points
+   // along c are at least dist away from the singular points, with
+   // smaller shifts than line.  If found, line is replaced and true is
+   // returned.  The intervals of t, where two shifted squared masses
+   // are closer than dist, are calculated analytically (their ratio is
+   // monotonic in t), the distance from the thresholds is checked
+   // numerically.
+   const auto try_line = [&] (const std::array<double,N>& c, double dist, Line& line) {
+      double cmax = 0;
+      for (const double ci: c) {
+         cmax = std::max(cmax, std::abs(ci));
       }
-      do {
-         const double d = min_dist(perm, h);
-         if (d > best_d) {
-            best_d = d;
-            best_h = h;
-            best_perm = perm;
+      if (cmax <= 0) {
+         return false;
+      }
+
+      const double h_max = std::min(max_ext, line.ext)/(n*cmax);
+      const double rho_lo = 1 - dist, rho_hi = 1/(1 - dist);
+      double h_min = 0.5*tol;
+
+      // intervals of t, where m2s[i]/m2s[j] is in (rho_lo, rho_hi)
+      std::array<std::pair<double,double>,n_pairs> tint{};
+      std::size_t n_tint = 0;
+
+      for (std::size_t i = 0; i < N; ++i) {
+         for (std::size_t j = i + 1; j < N; ++j) {
+            if (!(c[i] < c[j]) && !(c[j] < c[i])) {
+               // ratio is independent of t
+               const double r = m2[i]/m2[j];
+               if (r > rho_lo && r < rho_hi) {
+                  return false;
+               }
+               continue;
+            }
+            // m2s[i]/m2s[j] = rho  <=>  t = (rho*m2[j] - m2[i])/(m2[i]*c[i] - rho*m2[j]*c[j])
+            const double t1 = (rho_lo*m2[j] - m2[i])/(m2[i]*c[i] - rho_lo*m2[j]*c[j]);
+            const double t2 = (rho_hi*m2[j] - m2[i])/(m2[i]*c[i] - rho_hi*m2[j]*c[j]);
+            const double tlo = std::min(t1, t2), thi = std::max(t1, t2);
+            if (tlo < 0 && thi > 0) {
+               h_min = std::max({h_min, thi, -tlo});
+            }
+            tint[n_tint++] = {tlo, thi};
          }
-      } while (best_d < tol && std::next_permutation(perm.begin(), perm.begin() + k));
-      if (best_d >= tol) {
-         break;
+      }
+
+      if (h_min > h_max) {
+         return false;
+      }
+
+      while (true) {
+         // smallest h >= h_min, such that t = +-j*h (j = 1, ..., n) is
+         // outside all intervals of t
+         double h = h_min;
+         bool moved = true;
+         while (moved && h <= h_max) {
+            moved = false;
+            for (std::size_t l = 0; l < n_tint; ++l) {
+               for (int j = 1; j <= n; ++j) {
+                  const double t = j*h;
+                  if (t > tint[l].first && t < tint[l].second) {
+                     h = tint[l].second/j*(1 + 1e-12);
+                     moved = true;
+                  } else if (-t > tint[l].first && -t < tint[l].second) {
+                     h = -tint[l].first/j*(1 + 1e-12);
+                     moved = true;
+                  }
+               }
+            }
+         }
+         if (h > h_max) {
+            return false;
+         }
+         if (min_dist(c, h, dist) >= dist) {
+            line.c = c;
+            line.h = h;
+            line.ext = n*h*cmax;
+            return true;
+         }
+         h_min = 1.05*h; // too close to a threshold
+      }
+   };
+
+   // Searches for the line with the smallest shifts, whose evaluation
+   // points are at least dist away from the singular points.
+   const auto search = [&] (double dist, Line& line) {
+      bool found = false;
+
+      // 1st: shift the k masses which are close to singular points,
+      // with evenly spaced coefficients
+      {
+         std::array<std::size_t,N> idx{}, perm{};
+         std::size_t k = 0;
+         for (std::size_t i = 0; i < N; ++i) {
+            if (is_close[i]) {
+               perm[k] = k;
+               idx[k++] = i;
+            }
+         }
+         const double c0 = 0.5*(k - 1.0);
+         do {
+            std::array<double,N> c{};
+            for (std::size_t l = 0; l < k; ++l) {
+               c[idx[l]] = perm[l] - c0;
+            }
+            found = try_line(c, dist, line) || found;
+         } while (std::next_permutation(perm.begin(), perm.begin() + k));
+      }
+
+      if (found) {
+         return true;
+      }
+
+      // 2nd: shift all masses, which are within a relative distance
+      // of 0.3 from another mass or a threshold, first with
+      // coefficients in {0, +-1/2}, then in {0, +-1/2, +-1}
+      std::array<std::size_t,N> idx{};
+      std::size_t k = 0;
+      {
+         std::array<bool,N> is_active(is_close);
+         min_rel_dist(m2, triples, 0.3, is_active);
+         for (std::size_t i = 0; i < N; ++i) {
+            if (is_active[i]) {
+               idx[k++] = i;
+            }
+         }
+      }
+      constexpr double cs[] = {0, 0.5, -0.5, 1, -1};
+      for (const std::size_t nc: {3, 5}) {
+         std::array<std::size_t,N> ic{};
+         while (true) {
+            std::array<double,N> c{};
+            std::size_t first = 0; // index of first non-zero coefficient
+            bool is_new = nc == 3;
+            for (std::size_t l = 0; l < k; ++l) {
+               c[idx[l]] = cs[ic[l]];
+               if (first == 0) {
+                  first = ic[l];
+               }
+               is_new = is_new || ic[l] >= 3;
+            }
+            // skip -c (same evaluation points as c), c = 0 and lines
+            // already tried
+            if (cs[first] > 0 && is_new) {
+               found = try_line(c, dist, line) || found;
+            }
+            // next combination of coefficients
+            std::size_t l = 0;
+            while (l < k && ++ic[l] == nc) {
+               ic[l++] = 0;
+            }
+            if (l == k) {
+               break;
+            }
+         }
+      }
+
+      return found;
+   };
+
+   Line line;
+
+   if (!search(1.5*tol, line)) {
+      // no line found: search for the line with the largest distance
+      // by bisection
+      double lo = 0, hi = 1.5*tol;
+      for (int it = 0; it < 4; ++it) {
+         const double mid = 0.5*(lo + hi);
+         Line l;
+         if (search(mid, l)) {
+            lo = mid;
+            line = l;
+         } else {
+            hi = mid;
+         }
+      }
+      if (line.h <= 0) {
+         // shift the masses close to singular points
+         for (std::size_t i = 0, k = 0; i < N; ++i) {
+            if (is_close[i]) {
+               line.c[i] = (k++ % 2 == 0) ? 0.5 : -0.5;
+            }
+         }
+         line.h = tol;
       }
    }
 
-   const double h = best_h;
-   const double s1 = 0.5*(f(shifted(best_perm, h)) + f(shifted(best_perm, -h)));
-   const double s2 = 0.5*(f(shifted(best_perm, 2*h)) + f(shifted(best_perm, -2*h)));
-   const double s3 = 0.5*(f(shifted(best_perm, 3*h)) + f(shifted(best_perm, -3*h)));
-   const double s4 = 0.5*(f(shifted(best_perm, 4*h)) + f(shifted(best_perm, -4*h)));
+   // Lagrange extrapolation in t^2 to t = 0 with nodes (j*h)^2,
+   // j = 1, ..., n: weights w_j = prod_{l != j} l^2/(l^2 - j^2)
+   double result = 0;
+   for (int j = 1; j <= n; ++j) {
+      double w = 1;
+      for (int l = 1; l <= n; ++l) {
+         if (l != j) {
+            w *= static_cast<double>(l*l)/(l*l - j*j);
+         }
+      }
+      result += w*0.5*(f(shifted(line.c, j*line.h)) + f(shifted(line.c, -j*line.h)));
+   }
 
-   // Lagrange extrapolation in t^2 to t = 0
-   return (56*s1 - 28*s2 + 8*s3 - s4)/35;
+   return result;
 }
 
 } // anonymous namespace
@@ -2015,7 +2197,8 @@ double ThresholdCalculator::getDeltaLambdaYtau6(int omitLogs) const
          return getDeltaLambdaYtau6General(m2[0], m2[1], m2[2], m2[3], omitLogs);
       },
       std::array<double,4>{mL32, mE32, Mu2, mA2},
-      std::array<Triple,3>{Triple{3,0,0}, Triple{3,1,1}, Triple{3,0,1}});
+      std::array<Triple,3>{Triple{3,0,0}, Triple{3,1,1}, Triple{3,0,1}},
+      4e-2); // expression is numerically unstable for nearly degenerate masses
 }
 
 double ThresholdCalculator::getDeltaLambdaYtau6General(double mL32, double mE32, double Mu2, double mA2, int omitLogs) const

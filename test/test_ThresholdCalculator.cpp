@@ -2,6 +2,7 @@
 #include "himalaya/mh2_eft/ThresholdCalculator.hpp"
 #include "himalaya/mh2_eft/ThresholdLoopFunctions.hpp"
 #include <cmath>
+#include <limits>
 
 #define CHECK_CLOSE(a,b,eps) CHECK((a) == doctest::Approx(b).epsilon(eps))
 
@@ -403,5 +404,63 @@ TEST_CASE("test_lambda_ytau6_degenerate")
       pf.Ae = -p.Ae;
       pf.validate(false);
       CHECK_CLOSE(threshold(pf, ThresholdCouplingOrders::LAMBDA_YTAU6), d.expected, 2e-6);
+   }
+}
+
+/// 2-loop threshold corrections for spectra, where several masses
+/// are close to each other (relative distances of a few percent),
+/// such that the limit of the expressions for general masses must be
+/// calculated, but the evaluation points used for the extrapolation
+/// must avoid further nearby masses.  The reference values are the
+/// limits of the expressions for general masses, calculated with 250
+/// digits.  (The O(atau^2) expression is numerically less stable.)
+TEST_CASE("test_threshold_corrections_mass_clusters")
+{
+   const double nan = std::numeric_limits<double>::quiet_NaN();
+
+   // masses in units of MS, mu signed
+   const struct {
+      double mQ3, mU3, mD3, mu, mA, mL3, mE3;
+      double expected[5]; // YB6, YT6, YTAU6, YT2_YB4, YT4_YB2
+   } data[] = {
+      {0.99 , 1.3  , 1.02 ,  1    , 0.86 , 1.2, 0.9 , {227.19561606140634, 42.0465936384398, 8543.2578655064389, -64819.678120052351, 33250.863367206355}},
+      {0.98 , 1    , 0.8  , -0.975, 0.92 , 1.2, 0.9 , {-10483.57296300141, -1.0145259216936008, 929.65081100199353, -40660.703562006718, 11476.844946937774}},
+      {1    , 1.3  , 0.8  ,  1.025, 1.027, 1  , 0.98, {834.07319632880767, 42.336551612977505, 6935.2060868177093, -75303.853238323065, 34010.033486323372}},
+      {1    , 1.3  , 0.8  ,  1.01 , 1    , 1  , 1.04, {658.83595434060203, 42.660744681904697, 7169.2979621141368, -73874.354492094932, 33524.273752203939}},
+      // O(at^2) not tested: SUSYHD expression is used for mQ3 ~ mU3 ~ mA
+      {0.976, 0.938, 0.983, -1.215, 1    , 1.2, 0.9 , {12955.902728716734, nan, 464.04021080872899, -54446.14963666631, -2083.26899352249}},
+   };
+
+   const ThresholdCouplingOrders orders[] = {
+      ThresholdCouplingOrders::LAMBDA_YB6,
+      ThresholdCouplingOrders::LAMBDA_YT6,
+      ThresholdCouplingOrders::LAMBDA_YTAU6,
+      ThresholdCouplingOrders::LAMBDA_YT2_YB4,
+      ThresholdCouplingOrders::LAMBDA_YT4_YB2,
+   };
+
+   const double eps[] = {1e-5, 1e-5, 3e-3, 1e-5, 1e-5};
+
+   for (const auto& d: data) {
+      const double tb = 10, xt = 1.5, xb = -0.8, xtau = 1.1;
+      auto p = make_point_mixing(tb, xt, xb, d.mu);
+      const double MS = p.scale;
+      p.mq2 = std::pow(d.mQ3*MS, 2)*RM33::Identity();
+      p.mu2 = std::pow(d.mU3*MS, 2)*RM33::Identity();
+      p.md2 = std::pow(d.mD3*MS, 2)*RM33::Identity();
+      p.ml2 = std::pow(d.mL3*MS, 2)*RM33::Identity();
+      p.me2 = std::pow(d.mE3*MS, 2)*RM33::Identity();
+      p.MA = d.mA*MS;
+      p.Ae(2,2) = xtau*MS + p.mu*tb;
+      p.validate(false);
+
+      for (int i = 0; i < 5; ++i) {
+         if (std::isnan(d.expected[i])) {
+            continue;
+         }
+         INFO("order " << i << ", (mQ3,mU3,mD3,mu,mA,mL3,mE3)/MS = (" << d.mQ3 << "," << d.mU3 << ","
+              << d.mD3 << "," << d.mu << "," << d.mA << "," << d.mL3 << "," << d.mE3 << ")");
+         CHECK_CLOSE(threshold(p, orders[i]), d.expected[i], eps[i]);
+      }
    }
 }
