@@ -76,7 +76,7 @@ struct Parameters {
 
    int massLimit3LThreshold{};    ///< an integer flag to set the mass limit
 
-   double calculateMsq2() const;  ///< calculates average light squark mass squared
+   double calculateMsq2() const;  ///< calculates average squared squark mass of the first two generations and the sbottoms
    void validate(bool verbose);   ///< validates the parameter set
 };
 

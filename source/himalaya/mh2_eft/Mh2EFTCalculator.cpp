@@ -14,6 +14,7 @@
 #include "himalaya/misc/Powers.hpp"
 #include <cmath>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 
 /**
@@ -66,7 +67,6 @@ Mh2EFTCalculator::Mh2EFTCalculator(const himalaya::Parameters& p_, bool verbose)
         setCorrectionFlag(CouplingOrders::G12G22, 0);
         setCorrectionFlag(CouplingOrders::G12YB2, 0);
         setCorrectionFlag(CouplingOrders::G14, 0);
-        setCorrectionFlag(CouplingOrders::G12YB2, 0);
         setCorrectionFlag(CouplingOrders::G12YTAU2, 0);
         setCorrectionFlag(CouplingOrders::G12YT2, 0);
     }
@@ -102,8 +102,8 @@ Mh2EFTCalculator::Mh2EFTCalculator(const himalaya::Parameters& p_, bool verbose)
     }
 
     if (std::abs(p.Mtau) < eps) {
-        setCorrectionFlag(CouplingOrders::G12YTAU2, 1);
-        setCorrectionFlag(CouplingOrders::G22YTAU2, 1);
+        setCorrectionFlag(CouplingOrders::G12YTAU2, 0);
+        setCorrectionFlag(CouplingOrders::G22YTAU2, 0);
         setCorrectionFlag(CouplingOrders::YTAU4   , 0);
         setCorrectionFlag(CouplingOrders::YTAU2YB4, 0);
         setCorrectionFlag(CouplingOrders::YTAU2YT4, 0);
@@ -134,10 +134,21 @@ Mh2EFTCalculator::Mh2EFTCalculator(const himalaya::Parameters& p_, bool verbose)
     setCorrectionFlag(CouplingOrders::YTAU6   , 0);
 }
 
+/**
+ * Sets the flag to enable or disable a correction of a given order
+ *
+ * @param order coupling order
+ * @param flag 1 to enable and 0 to disable the correction
+ * @throws std::invalid_argument if flag is neither 0 nor 1
+ * @throws std::out_of_range if order is not a valid coupling order
+ */
 void Mh2EFTCalculator::setCorrectionFlag(CouplingOrders::CouplingOrders order, int flag)
 {
-    if (flag < 0 || flag > 1)
-        ERROR_MSG("You can only enable (1) or disable (0) corrections!");
+    if (flag < 0 || flag > 1) {
+        throw std::invalid_argument(
+           "Mh2EFTCalculator: correction flag must be 0 (disable) or 1 (enable), but is "
+           + std::to_string(flag));
+    }
 
     orders.at(order) = flag;
 }
@@ -153,8 +164,8 @@ double Mh2EFTCalculator::getDeltaMh2EFT0Loop() const
 /**
  * Returns the 1-loop EFT contribution to the light CP-even Higgs mass
  *
- * @param omitSMLogs an integer flag to remove all Log(mu^2/mt^2) terms
- * @param omitMSSMLogs an integer flag to remove all Log(mu^2/Mx^2) terms
+ * @param omitSMLogs factor multiplying all log(mu^2/mt^2) terms (1 = include, 0 = omit)
+ * @param omitMSSMLogs factor multiplying all log(mu^2/Mx^2) terms (1 = include, 0 = omit)
  * @return 1-loop EFT contribution to the light CP-even Higgs mass
  */
 double Mh2EFTCalculator::getDeltaMh2EFT1Loop(int omitSMLogs, int omitMSSMLogs) const
@@ -433,8 +444,8 @@ double Mh2EFTCalculator::getDeltaMh2EFT1Loop(int omitSMLogs, int omitMSSMLogs) c
 
 /**
  * Returns the 2-loop EFT contribution to the light CP-even Higgs mass
- * @param omitSMLogs an integer flag to remove all Log(mu^2/mt^2) terms
- * @param omitMSSMLogs an integer flag to remove all Log(mu^2/Mx^2) terms
+ * @param omitSMLogs factor multiplying all log(mu^2/mt^2) terms (1 = include, 0 = omit)
+ * @param omitMSSMLogs factor multiplying all log(mu^2/Mx^2) terms (1 = include, 0 = omit)
  * @return 2-loop EFT contribution to the light CP-even Higgs mass
  */
 double Mh2EFTCalculator::getDeltaMh2EFT2Loop(int omitSMLogs, int omitMSSMLogs) const
@@ -691,14 +702,20 @@ double Mh2EFTCalculator::getDeltaMh2EFT2Loop(int omitSMLogs, int omitMSSMLogs) c
 /**
  * Returns the 3-loop EFT contribution to the light CP-even Higgs mass.
  *
- * @param omitSMLogs an integer flag to remove all Log(mu^2/mt^2) terms
- * @param omitMSSMLogs an integer flag to remove all Log(mu^2/Mx^2) terms
- * @param omitDeltaLambda3L an integer flag to disable the MSSM contribution to delta_lambda_3L
+ * @param omitSMLogs factor multiplying all log(mu^2/mt^2) terms (1 = include, 0 = omit)
+ * @param omitMSSMLogs factor multiplying all log(mu^2/Mx^2) terms (1 = include, 0 = omit)
+ * @param omitDeltaLambda3L factor multiplying the MSSM contribution to delta_lambda_3L (1 = include, 0 = omit)
  * @return 3-loop contribution to the light CP-even Higgs mass
  */
 double Mh2EFTCalculator::getDeltaMh2EFT3Loop(
     int omitSMLogs, int omitMSSMLogs, int omitDeltaLambda3L) const
 {
+    // The O(at*as^2) correction is proportional to Mt^4 (up to logs)
+    // and vanishes for Mt = 0.  (Avoid log(mu^2/mt^2) = infinity.)
+    if (std::abs(p.Mt) < 1e-10) {
+        return 0.;
+    }
+
     ThresholdCalculator thresholdCalculator(p);
 
     const double catas2 = 248.1215180432007;
@@ -814,8 +831,8 @@ std::ostream& operator<<(std::ostream& ostr, const Mh2EFTCalculator& mhc)
     const auto dmh2_2l =  mhc.getDeltaMh2EFT2Loop(1, 1);
 
     ostr << "Mh^2_EFT_0L  = " << dmh2_0l << " GeV^2 O(g1^2, g2^2)\n";
-    ostr << "ΔMh^2_EFT_1L = " << dmh2_1l << " GeV^2 O(full)\n";
-    ostr << "ΔMh^2_EFT_2L = " << dmh2_2l << " GeV^2 O((αt+αb)*αs + (αt+αb)^2 + αb*ατ + ατ^2)\n";
+    ostr << "ΔMh^2_EFT_1L = " << dmh2_1l << " GeV^2 (enabled corrections)\n";
+    ostr << "ΔMh^2_EFT_2L = " << dmh2_2l << " GeV^2 (enabled corrections)\n";
 
     return ostr;
 }

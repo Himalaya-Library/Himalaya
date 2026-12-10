@@ -1,6 +1,7 @@
 #include "doctest.h"
 #include "himalaya/mh2_eft/Mh2EFTCalculator.hpp"
 #include <cmath>
+#include <stdexcept>
 
 #define CHECK_CLOSE(a,b,eps) CHECK((a) == doctest::Approx(b).epsilon(eps))
 
@@ -123,4 +124,33 @@ TEST_CASE("test_2loop_mu_sign_symmetry")
    };
 
    CHECK_CLOSE(calc_dmh2(1), calc_dmh2(-1), 1e-10);
+}
+
+TEST_CASE("test_set_correction_flag_invalid")
+{
+   Mh2EFTCalculator mhc(make_point(2000, 10, 0.8, 0.3, 0.1), false);
+
+   CHECK_NOTHROW(mhc.setCorrectionFlag(CouplingOrders::YT6, 0));
+   CHECK_NOTHROW(mhc.setCorrectionFlag(CouplingOrders::YT6, 1));
+   CHECK_THROWS_AS(mhc.setCorrectionFlag(CouplingOrders::YT6, 2), std::invalid_argument);
+   CHECK_THROWS_AS(mhc.setCorrectionFlag(CouplingOrders::YT6, -1), std::invalid_argument);
+}
+
+/// For Mt = 0 all O(at*...) corrections vanish.
+TEST_CASE("test_Mt_0")
+{
+   const auto p = make_point(2000, 10, 0, 0.3, 0.1);
+   REQUIRE(p.Mt == 0);
+
+   const Mh2EFTCalculator mhc(p, false);
+
+   for (const int omitSMLogs: {0, 1}) {
+      for (const int omitMSSMLogs: {0, 1}) {
+         INFO("omitSMLogs = " << omitSMLogs << ", omitMSSMLogs = " << omitMSSMLogs);
+         CHECK(mhc.getDeltaMh2EFT1Loop(omitSMLogs, omitMSSMLogs) == 0);
+         CHECK(mhc.getDeltaMh2EFT2Loop(omitSMLogs, omitMSSMLogs) == 0);
+         CHECK(mhc.getDeltaMh2EFT3Loop(omitSMLogs, omitMSSMLogs) == 0);
+         CHECK(mhc.getDeltaMh2EFT3Loop(omitSMLogs, omitMSSMLogs, 0) == 0);
+      }
+   }
 }

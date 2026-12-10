@@ -39,21 +39,21 @@ public:
    double getDeltaMh2EFT0Loop() const;
    /**
     * Returns the 1-loop EFT contribution to the Higgs mass
-    * @param omitSMLogs an integer flag to remove all Log(mu^2/mt^2) terms
-    * @param omitMSSMLogs an integer flag to remove all Log(mu^2/Mx^2) terms
+    * @param omitSMLogs factor multiplying all log(mu^2/mt^2) terms (1 = include, 0 = omit)
+    * @param omitMSSMLogs factor multiplying all log(mu^2/Mx^2) terms (1 = include, 0 = omit)
     */
    double getDeltaMh2EFT1Loop(int omitSMLogs, int omitMSSMLogs) const;
    /**
-    * Returns the 1-loop EFT contribution to the Higgs mass
-    * @param omitSMLogs an integer flag to remove all Log(mu^2/mt^2) terms
-    * @param omitMSSMLogs an integer flag to remove all Log(mu^2/Mx^2) terms
+    * Returns the 2-loop EFT contribution to the Higgs mass
+    * @param omitSMLogs factor multiplying all log(mu^2/mt^2) terms (1 = include, 0 = omit)
+    * @param omitMSSMLogs factor multiplying all log(mu^2/Mx^2) terms (1 = include, 0 = omit)
     */
    double getDeltaMh2EFT2Loop(int omitSMLogs, int omitMSSMLogs) const;
    /**
-    * Returns the 1-loop EFT contribution to the Higgs mass
-    * @param omitSMLogs an integer flag to remove all Log(mu^2/mt^2) terms
-    * @param omitMSSMLogs an integer flag to remove all Log(mu^2/Mx^2) terms
-    * @param omitDeltaLambda3L an integer flag to disable the MSSM contribution to delta_lambda_3L
+    * Returns the 3-loop EFT contribution to the Higgs mass
+    * @param omitSMLogs factor multiplying all log(mu^2/mt^2) terms (1 = include, 0 = omit)
+    * @param omitMSSMLogs factor multiplying all log(mu^2/Mx^2) terms (1 = include, 0 = omit)
+    * @param omitDeltaLambda3L factor multiplying the MSSM contribution to delta_lambda_3L (1 = include, 0 = omit)
     */
    double getDeltaMh2EFT3Loop(int omitSMLogs, int omitMSSMLogs, int omitDeltaLambda3L = 1) const;
    /**
@@ -61,7 +61,7 @@ public:
     * @param scale the renormalization scale
     * @param mst1 the mass of the light stop quark
     * @param Xt stop mixing parameter
-    * @param omitlogs an integer flag to remove all logarithmic terms
+    * @param omitlogs factor multiplying all logarithmic terms (1 = include, 0 = omit)
     * @return delta_Lambda 3L
     */
    double getDeltaLambdaDegenerate(double scale, double mst1, double Xt, int omitlogs) const;
@@ -69,6 +69,7 @@ public:
     * Sets the flag to enable or disable a correction of a given variable
     * @param order an integer taken from the CouplingOrders enum
     * @param flag set to 1 to enable and to 0 to disable the chosen correction
+    * @throws std::invalid_argument if flag is neither 0 nor 1
     */
    void setCorrectionFlag(CouplingOrders::CouplingOrders order, int flag);
 

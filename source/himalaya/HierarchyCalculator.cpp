@@ -122,7 +122,6 @@ void disable_non_as_terms(himalaya::mh2_eft::Mh2EFTCalculator& mhc)
    mhc.setCorrectionFlag(CouplingOrders::G12YB2, 0);
    mhc.setCorrectionFlag(CouplingOrders::G14, 0);
    mhc.setCorrectionFlag(CouplingOrders::G24, 0);
-   mhc.setCorrectionFlag(CouplingOrders::G12YB2, 0);
    mhc.setCorrectionFlag(CouplingOrders::G22YB2, 0);
    mhc.setCorrectionFlag(CouplingOrders::YB4, 0);
    mhc.setCorrectionFlag(CouplingOrders::G12YTAU2, 0);
