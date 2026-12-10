@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "himalaya/HierarchyCalculator.hpp"
+#include "himalaya/hierarchies/HierarchyFlags.hpp"
 
 #include "himalaya/mh2_eft/EFTFlags.hpp"
 #include "himalaya/mh2_eft/Mh2EFTCalculator.hpp"
@@ -397,5 +398,91 @@ TEST_CASE("test_delta_lambda_2L_DRbarPrime_to_MSbar_shift")
       INFO("Xt/MS = " << xt);
       CHECK_CLOSE(ho.getDLambda(2), lambda_2L_DRp, 1e-10);
       CHECK_CLOSE(ho.getDLambdaDRbarPrimeToMSbarShift(2), lambda_2L_MS - lambda_2L_DRp, 1e-10);
+   }
+}
+
+
+/// The logarithmic terms of the 3-loop Delta lambda obtained from the
+/// H3m expansions must agree with the exact EFT logarithms, at points
+/// where the respective hierarchy is selected and close to its ideal
+/// mass configuration.  Both Delta lambdas share the same
+/// non-logarithmic part, so the difference of Delta lambda between two
+/// renormalization scales tests the logarithmic terms only.  (h4 is
+/// not covered, because it is not selected near its ideal mass
+/// configuration.)
+TEST_CASE("test_delta_lambda_H3m_logs")
+{
+   using namespace himalaya::hierarchies;
+
+   const auto make = [] (double MS, double mQ3, double mU3, double mG,
+                         double msq, double xt, double Q) {
+      const double tb = 10, beta = std::atan(tb);
+      himalaya::Parameters p;
+      p.scale = Q*MS;
+      p.mu = MS;
+      p.g1 = 0.46;
+      p.g2 = 0.65;
+      p.g3 = 1.166;
+      p.vd = 246*std::cos(beta);
+      p.vu = 246*std::sin(beta);
+      p.mq2 = pow2(msq*MS)*himalaya::RM33::Identity();
+      p.md2 = p.mq2;
+      p.mu2 = p.mq2;
+      p.mq2(2,2) = pow2(mQ3*MS);
+      p.mu2(2,2) = pow2(mU3*MS);
+      p.ml2 = pow2(MS)*himalaya::RM33::Identity();
+      p.me2 = p.ml2;
+      p.Au(2,2) = xt*std::sqrt(mQ3*mU3)*MS + p.mu/tb;
+      p.Yu(2,2) = 0.862;
+      p.Yd(2,2) = 0.133;
+      p.Ye(2,2) = 0.101;
+      p.MA = MS;
+      p.M1 = MS;
+      p.M2 = MS;
+      p.MG = mG*MS;
+      return p;
+   };
+
+   // soft-breaking masses in units of MS
+   const struct { int hierarchy; double MS, mQ3, mU3, mG, msq, eps; } data[] = {
+      {Hierarchies::h3     , 3000, 1, 1.01, 1.08, 1.1 , 3e-3},
+      {Hierarchies::h32q2g , 3000, 1, 1.01, 0.95, 1.0 , 3e-3},
+      {Hierarchies::h3q22g , 3000, 1, 1.01, 0.97, 1.1 , 3e-3},
+      {Hierarchies::h5     , 1000, 5, 1   , 1   , 25  , 3e-3},
+      {Hierarchies::h5g1   , 1000, 5, 1   , 1.05, 25  , 3e-3},
+      {Hierarchies::h6     , 1000, 5, 1   , 4.95, 15  , 3e-3},
+      {Hierarchies::h6b    , 1000, 5, 1   , 4.95, 4.95, 3e-3},
+      {Hierarchies::h6b2qg2, 1000, 5, 1   , 5.1 , 4.95, 3e-3},
+      {Hierarchies::h6bq22g, 1000, 5, 1   , 4.95, 5.1 , 3e-3},
+      {Hierarchies::h6bq2g2, 1000, 5, 1   , 5.1 , 5.1 , 3e-3},
+      {Hierarchies::h6g2   , 1000, 5, 1   , 5.1 , 15  , 3e-3},
+      {Hierarchies::h9     , 3000, 1, 1.05, 0.07, 1.0 , 3e-3},
+      {Hierarchies::h9q2   , 3000, 1, 1.05, 0.07, 1.2 , 1e-2},
+   };
+
+   for (const auto& d: data) {
+      for (const double xt: {0.2, -0.2}) {
+         // Delta lambda at the renormalization scales Q = MS and Q = 0.3 MS
+         const auto ho1 = himalaya::HierarchyCalculator(
+            make(d.MS, d.mQ3, d.mU3, d.mG, d.msq, xt, 1.0), false).calculateDMh3L(false);
+         const auto ho2 = himalaya::HierarchyCalculator(
+            make(d.MS, d.mQ3, d.mU3, d.mG, d.msq, xt, 0.3), false).calculateDMh3L(false);
+
+         INFO("hierarchy " << d.hierarchy << ", Xt/MS = " << xt);
+         CHECK(ho1.getSuitableHierarchy() == d.hierarchy);
+         CHECK(ho2.getSuitableHierarchy() == d.hierarchy);
+
+         if (ho1.getSuitableHierarchy() != d.hierarchy ||
+             ho2.getSuitableHierarchy() != d.hierarchy) {
+            continue;
+         }
+
+         const double logsH3m = ho2.getDLambdaH3m() - ho1.getDLambdaH3m();
+         const double logsEFT = ho2.getDLambdaEFT() - ho1.getDLambdaEFT();
+
+         // relative comparison (doctest::Approx is absolute for |x| << 1)
+         INFO("logs from H3m: " << logsH3m << ", from EFT: " << logsEFT);
+         CHECK(std::abs(logsH3m - logsEFT) < d.eps*std::abs(logsEFT));
+      }
    }
 }

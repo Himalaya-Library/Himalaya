@@ -265,7 +265,7 @@ himalaya::HierarchyObject HierarchyCalculator::calculateDMh3L(bool isAlphab)
    const double gt = sqrt2*p.Mt/std::sqrt(v2);
 
    // calculate delta_lambda @ 3-loop level
-   calcDeltaLambda3L(ho, false);
+   calcDeltaLambda3L(ho);
 
    // create a modified parameters struct and construct
    // Mh2EFTCalculator and ThresholdCalculator
@@ -1403,11 +1403,11 @@ double HierarchyCalculator::calcMeanMsq() const
 
 /**
  * Fills in delta_lambda @ 3L to the given HierarchyObject
- * @param ho a HierrachyObject
+ * @param ho a HierarchyObject
  */
-void HierarchyCalculator::calcDeltaLambda3L(himalaya::HierarchyObject& ho, bool omitXtOrders) const
+void HierarchyCalculator::calcDeltaLambda3L(himalaya::HierarchyObject& ho) const
 {
-   // set Xt order truncation for EFT contribution to be consistent with H3m
+   // highest order of Xt included in the H3m expressions of the suitable hierarchy
    const int suitableHierarchy = ho.getSuitableHierarchy();
    const int xtOrder =
       (suitableHierarchy == himalaya::hierarchies::Hierarchies::h3
@@ -1442,8 +1442,6 @@ void HierarchyCalculator::calcDeltaLambda3L(himalaya::HierarchyObject& ho, bool 
    const double subtractionTermH3m = mh2EFTCalculator.getDeltaMh2EFT3Loop(0,1,0);
    const double subtractionTermEFT = mh2EFTCalculator.getDeltaMh2EFT3Loop(0,0,0);
 
-   if (omitXtOrders) tc.setXtOrderOfDeltaLambdaAtAs2(xtOrder);
-
    // calculate the EFT logs. In the first call we calculate the full reconstructed contribution to delta_lambda_3L
    // including all logarithmic contributions. In the second line we subtract all non-logarithmic contributions
    // to isolate the logarithmic ones. Checked.
@@ -1470,13 +1468,6 @@ void HierarchyCalculator::calcDeltaLambda3L(himalaya::HierarchyObject& ho, bool 
    // calculate DR' -> MS shift for delta_lambda 3L
    // this shift generates Xt^5*Log(mu) terms for the EFT expression
    ho.setDLambdaDRbarPrimeToMSbarShift(3, pref*tc.getDRbarPrimeToMSbarShift(xtOrder,1,0)/v2);
-   // If orders of Xt are omitted, we subtract them from delta_lambda_EFT to be at the same order
-   // as delta_lambda_H3m. This ensures that in the hierarchy selection process we don't compare
-   // wrong orders of Xt.
-   if (omitXtOrders) {
-      ho.setDLambdaEFT(ho.getDLambdaEFT() + pref*(tc.getDRbarPrimeToMSbarShift(xtOrder,1,0)
-         - tc.getDRbarPrimeToMSbarShift(xtOrder,1,1))/v2);
-   }
 
    // set the uncertainty of delta_lambda due to missing Xt terms
    // to summarize: delta_lambda_H3m is always of the x_t order of the suitable

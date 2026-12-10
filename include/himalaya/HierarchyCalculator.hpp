@@ -135,10 +135,9 @@ namespace himalaya {
       double shiftH3mToDRbarPrimeMh2(const himalaya::HierarchyObject& ho, int omitLogs) const;
       /**
        * Fills in delta_lambda @ 3L to the given HierarchyObject
-       * @param ho a HierrachyObject
-       * @param omitXtOrders a bool to omit xtOrders of delta_lambda_EFT
+       * @param ho a HierarchyObject
        */
-      void calcDeltaLambda3L(HierarchyObject& ho, bool omitXtOrders) const;
+      void calcDeltaLambda3L(HierarchyObject& ho) const;
       /// calculate sin(beta)
       double calcSinBeta() const;
       /// calculate cos(beta)
