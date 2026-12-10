@@ -474,9 +474,12 @@ double Mh2EFTCalculator::getDeltaMh2EFT2Loop(int omitSMLogs, int omitMSSMLogs) c
     const double pref = twoLoop * pow2(p.Mt * gt * p.g3);
     // Re(B0(mh^2,0,0)) at the scale Mt, as in the 1-loop corrections.
     // At the 2-loop level we work in the gaugeless limit, mh = 0,
-    // where B0(0,0,0) is IR divergent.  It is set to zero, which is
-    // an arbitrary choice: Setting it to B0(0,mb,mb) = -lmbMt instead
-    // changes Mh by about 1 MeV.
+    // where B0(0,0,0) is IR divergent.  It is set to zero.  The
+    // fixed-order 2-loop corrections (gaugeless limit, p^2 = 0)
+    // correspond to B0(0,mb,mb) = -lmbMt instead.  The difference is
+    // an IR logarithm ln(mb^2), which is an artifact of the gaugeless
+    // limit and p^2 = 0.  The numerical effect of the choice on Mh is
+    // about 1 MeV.
     const double B00DR = 0.;
 
     // Threshold corrections
