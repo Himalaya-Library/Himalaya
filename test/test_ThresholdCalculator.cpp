@@ -500,14 +500,23 @@ TEST_CASE("test_lambda_ytau6_degenerate")
       p.MA = d.mA*p.scale;
       p.Ae(2,2) = d.xtau*p.scale + p.mu*d.tb;
       p.validate(false);
-      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::LAMBDA_YTAU6), d.expected, 2e-6);
+
+      // The expression for degenerate masses (mE3, |mu|, mA within 1%
+      // of mL3) is accurate up to rounded coefficients.  Otherwise the
+      // limit of the expression for general masses is calculated,
+      // which is numerically less stable and platform dependent.
+      const bool is_degenerate =
+         std::abs(d.mE3 - d.mL3) + std::abs(d.mu - d.mL3) + std::abs(d.mA - d.mL3) < 1e-10;
+      const double eps = is_degenerate ? 2e-6 : 1e-4;
+
+      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::LAMBDA_YTAU6), d.expected, eps);
 
       // (mu, Atau) -> -(mu, Atau)
       auto pf = p;
       pf.mu = -p.mu;
       pf.Ae = -p.Ae;
       pf.validate(false);
-      CHECK_CLOSE(threshold(pf, ThresholdCouplingOrders::LAMBDA_YTAU6), d.expected, 2e-6);
+      CHECK_CLOSE(threshold(pf, ThresholdCouplingOrders::LAMBDA_YTAU6), d.expected, eps);
    }
 }
 
@@ -517,7 +526,7 @@ TEST_CASE("test_lambda_ytau6_degenerate")
 /// calculated, but the evaluation points used for the extrapolation
 /// must avoid further nearby masses.  The reference values are the
 /// limits of the expressions for general masses, calculated with 250
-/// digits.  (The O(atau^2) expression is numerically less stable.)
+/// digits.
 TEST_CASE("test_threshold_corrections_mass_clusters")
 {
    // masses in units of MS, mu signed
@@ -540,7 +549,10 @@ TEST_CASE("test_threshold_corrections_mass_clusters")
       ThresholdCouplingOrders::LAMBDA_YT4_YB2,
    };
 
-   const double eps[] = {1e-5, 1e-5, 3e-3, 1e-5, 1e-5};
+   // The expressions lose digits for nearly degenerate masses, the
+   // result is platform dependent (e.g. with/without FMA).  The O(at^2)
+   // correction at the 2nd point is small due to cancellations.
+   const double eps[] = {1e-4, 1e-3, 1e-2, 1e-5, 1e-5};
 
    for (const auto& d: data) {
       const double tb = 10, xt = 1.5, xb = -0.8, xtau = 1.1;
