@@ -311,12 +311,6 @@ private:
    /// getDeltaLambdaYt6 for general masses (arguments: squared masses, omitLogs)
    double getDeltaLambdaYt6General(double, double, double, double, int) const;
    /**
-    * Returns delta_lambda_yt6 from SUSYHD
-    * @param omitLogs an integer key to omit all mu terms
-    * @return delta_lambda_yt6
-    */
-   double getDeltaLambdaYt6_SUSYHD(int omitLogs) const;
-   /**
     * Returns delta_lambda_ytau6
     * @param omitLogs an integer key to omit all mu terms
     * @return delta_lambda_ytau6

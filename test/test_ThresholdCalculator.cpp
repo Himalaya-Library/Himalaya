@@ -1,7 +1,11 @@
 #include "doctest.h"
 #include "himalaya/mh2_eft/ThresholdCalculator.hpp"
 #include "himalaya/mh2_eft/ThresholdLoopFunctions.hpp"
+#include "himalaya/misc/Constants.hpp"
+#include "himalaya/misc/Li2.hpp"
+#include "himalaya/misc/Powers.hpp"
 #include <cmath>
+#include <complex>
 
 #define CHECK_CLOSE(a,b,eps) CHECK((a) == doctest::Approx(b).epsilon(eps))
 
@@ -155,6 +159,107 @@ double threshold(const Parameters& p, ThresholdCouplingOrders order)
 {
    return ThresholdCalculator(p, false).getThresholdCorrection(
       order, RenSchemes::DRBARPRIME, 1);
+}
+
+/// threshold loop functions from [1504.05200] Eq.(14)
+double f1HD(double x) noexcept
+{
+   const double x2 = pow2(x);
+   const double den = 1 - x2;
+
+   if (std::abs(den) < 1e-5)
+      return -1;
+
+   return x2/den * std::log(x2);
+}
+
+/// threshold loop functions from [1504.05200] Eq.(15)
+double f2HD(double x) noexcept
+{
+   const double x2 = pow2(x);
+   const double den = 1 - x2;
+
+   if (std::abs(den) < 1e-5)
+      return 0.5;
+
+   return (1 + x2/den * std::log(x2))/den;
+}
+
+/// threshold loop functions from [1504.05200] Eq.(17)
+double f3HD(double x) noexcept
+{
+   const double x2 = pow2(x);
+   const double den = 1 - x2;
+   const std::complex<double> cden = den;
+
+   if (std::abs(den) < 1e-5)
+      return -9./4;
+
+   const double logx2 = std::log(x2);
+
+   const std::complex<double> result =
+      (-1 + x2*(2 + 2*x2))/pow2(den) * (
+         logx2*std::log(cden) + dilog(x2) - z2 - x2*logx2);
+
+   return result.real();
+}
+
+/**
+ * 2-loop threshold correction to lambda O(at^2) from SUSYHD
+ * [1504.05200] Eq.(21).
+ *
+ * @note Only valid for mQ3 = mU3!
+ *
+ * @note Multiplied by a factor 2 in order to match the convention of
+ * LTM.
+ *
+ * @param p MSSM DR'-bar parameters
+ * @param omitLogs factor which multiplies the log(mst^2/Q^2) terms
+ *
+ * @return 2-loop threshold correction O(at^2)
+ */
+double delta_lambda_yt6_SUSYHD(const Parameters& p, int omitLogs)
+{
+   const double tb = p.vu/p.vd;
+   const double v2 = pow2(p.vu) + pow2(p.vd);
+   const double mQ32 = p.mq2(2,2);
+   const double mU32 = p.mu2(2,2);
+   const double mQ3 = std::sqrt(mQ32);
+   const double mU3 = std::sqrt(mU32);
+   const double Xt = p.Au(2,2) - p.mu/tb;
+   const double mst2 = mQ3 * mU3;
+   const double mst = std::sqrt(mst2);
+   const double xt = Xt/mst;
+   const double muhat = p.mu/mst;
+   const double beta = std::atan(tb);
+   const double cb2 = pow2(p.vd)/v2;
+   const double sb2 = pow2(p.vu)/v2;
+   const double s2b = std::sin(2*beta);
+   const double Q2 = pow2(p.scale);
+   const double lmst2Q2 = omitLogs*std::log(mst2/Q2);
+
+   const double dlam =
+      (3*(0.5 - 8.34993159891064*cb2 - 4*lmst2Q2 + 13*cb2*lmst2Q2 +
+       12.*cb2*(0.04173653333333327 + lmst2Q2)*xt*((2*muhat)/s2b + xt) -
+       8*f1HD(muhat) + 4*f3HD(muhat) + 3*pow2(lmst2Q2) -
+       3*cb2*pow2(lmst2Q2) + 6*pow2(muhat) - 6*lmst2Q2*pow2(muhat) -
+       2*f1HD(muhat)*pow2(muhat) + 3*f2HD(muhat)*pow2(muhat) +
+       3.*cb2*(0.04173653333333327 + lmst2Q2)*pow2((2*muhat)/s2b + xt) +
+       pow2(xt)*(-7 + 19.6878144*cb2 + 27*lmst2Q2 - 24*cb2*lmst2Q2 +
+          4*f1HD(muhat) - 4*f2HD(muhat) - 6*pow2(muhat) +
+          6*lmst2Q2*pow2(muhat) - 6*f1HD(muhat)*pow2(muhat) -
+          6*f2HD(muhat)*pow2(muhat) -
+          3.*cb2*(0.007049244444444251 + lmst2Q2)*pow2((2*muhat)/s2b + xt))
+        - 2.*cb2*(-0.4373952000000001 + lmst2Q2)*((2*muhat)/s2b + xt)*
+        pow3(xt) + ((22 - 25*cb2 - 26*lmst2Q2 + 24*cb2*lmst2Q2 -
+            2*f1HD(muhat) + 2*f2HD(muhat) + 4*pow2(muhat) -
+            4*lmst2Q2*pow2(muhat) + 4*f1HD(muhat)*pow2(muhat) +
+            2*f2HD(muhat)*pow2(muhat) +
+            (2.*cb2*(-0.04145706666666671 + lmst2Q2)*
+               pow2(2.*muhat + s2b*xt))/pow2(s2b))*pow4(xt))/4. -
+       ((-1 + cb2)*(-1 + lmst2Q2)*pow6(xt))/2.))/sb2;
+
+   return 2*dlam;
 }
 
 } // anonymous namespace
@@ -482,5 +587,39 @@ TEST_CASE("test_lambda_yt6_nearly_degenerate")
       p.validate(false);
       INFO("(mQ3,mU3,mu,mA)/MS = (" << d.mQ3 << "," << d.mU3 << "," << d.mu << "," << d.mA << ")");
       CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::LAMBDA_YT6), d.expected, 1e-5);
+   }
+}
+
+/// O(at^2) threshold correction for degenerate masses mQ3 = mU3 = mA
+/// (calculated from the limit of the expression for general masses)
+/// compared to the SUSYHD expression [1504.05200] Eq.(21).  For |mu|
+/// = mQ3 the limit is numerically less precise.
+TEST_CASE("test_lambda_yt6_SUSYHD")
+{
+   // mu and renormalization scale Q in units of MS
+   const struct { double tb, xt, mu, Q; } data[] = {
+      { 2, -3   , -3  , 1  },
+      { 5,  2.45,  0.3, 1  },
+      {10,  1.5 , -1.5, 0.6},
+      {30, -1   ,  2  , 1.8},
+      {50,  0   ,  0.1, 1  },
+      {10,  3   ,  1.3, 1.5},
+      {10,  1.5 ,  1  , 1  },
+      { 2, -3   ,  1  , 1.8},
+      {20,  2   , -1  , 0.6},
+   };
+
+   for (const auto& d: data) {
+      auto p = make_point_mixing(d.tb, d.xt, 0, d.mu);
+      const double MS = p.scale;
+      p.mu2 = p.mq2;
+      p.MA = MS;
+      p.scale = d.Q*MS;
+      p.validate(false);
+
+      INFO("tb = " << d.tb << ", Xt/MS = " << d.xt << ", mu/MS = " << d.mu << ", Q/MS = " << d.Q);
+      const double eps = std::abs(std::abs(d.mu) - 1) < 1e-3 ? 2e-3 : 1e-5;
+      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::LAMBDA_YT6),
+                  delta_lambda_yt6_SUSYHD(p, 1), eps);
    }
 }

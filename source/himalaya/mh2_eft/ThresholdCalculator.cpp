@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <complex>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -33,52 +32,6 @@
 namespace himalaya {
 namespace mh2_eft {
 namespace {
-
-/// threshold loop functions from [1504.05200] Eq.(14)
-double f1HD(double x) noexcept
-{
-   const double x2 = pow2(x);
-   const double den = 1 - x2;
-
-   if (std::abs(den) < 1e-5)
-      return -1;
-
-   return x2/den * std::log(x2);
-}
-
-/// threshold loop functions from [1504.05200] Eq.(15)
-double f2HD(double x) noexcept
-{
-   const double x2 = pow2(x);
-   const double den = 1 - x2;
-
-   if (std::abs(den) < 1e-5)
-      return 0.5;
-
-   return (1 + x2/den * std::log(x2))/den;
-}
-
-/// threshold loop functions from [1504.05200] Eq.(17)
-double f3HD(double x) noexcept
-{
-   using himalaya::dilog;
-
-   const double x2 = pow2(x);
-   const double den = 1 - x2;
-   const std::complex<double> cden = den;
-
-   if (std::abs(den) < 1e-5)
-      return -9./4;
-
-   const double logx2 = std::log(x2);
-
-   const std::complex<double> result =
-      (-1 + x2*(2 + 2*x2))/pow2(den) * (
-         logx2*std::log(cden) + dilog(x2) - z2 - x2*logx2);
-
-   return result.real();
-}
-
 
 /**
  * Checks if the difference of the shifted general mass case result to
@@ -1681,61 +1634,6 @@ double ThresholdCalculator::getDeltaLambdaYb6General(double mQ32, double mD32, d
         pow2(sbeta)*pow2(Yb))*pow6(mQ3) + 2*(-2 + pow2(cbeta))*pow8(mQ3)) + (
         mQ32 - Mu2)*(-2 + pow2(cbeta))*power10(mD3)))/(mQ32*(mD32 - Mu2)*(mQ32
         - Mu2)*pow2(cbeta)*pow2(mD32 - mQ32)*pow4(mD3))));
-}
-
-/**
- * 2-loop threshold correction to lambda O(at^2) from SUSYHD
- * [1504.05200] Eq.(21).
- *
- * @note Only valid for mQ3 = mU3!
- *
- * @note Multiplied by a factor 2 in order to match the convention of
- * LTM.
- *
- * @param omitLogs factor which multiplies the log(mst^2/Q^2) terms
- *
- * @return 2-loop threshold correction O(at^2)
- */
-double ThresholdCalculator::getDeltaLambdaYt6_SUSYHD(int omitLogs) const
-{
-   const double mQ32 = p.mq2(2,2);
-   const double mU32 = p.mu2(2,2);
-   const double mQ3 = std::sqrt(mQ32);
-   const double mU3 = std::sqrt(mU32);
-   const double Xt = calcXt();
-   const double mst2 = mQ3 * mU3;
-   const double mst = std::sqrt(mst2);
-   const double xt = Xt/mst;
-   const double muhat = p.mu/mst;
-   const double beta = calcBeta();
-   const double cb2 = pow2(calcCosBeta());
-   const double sb2 = pow2(calcSinBeta());
-   const double s2b = std::sin(2*beta);
-   const double Q2 = pow2(p.scale);
-   const double lmst2Q2 = omitLogs*std::log(mst2/Q2);
-
-   const double dlam =
-      (3*(0.5 - 8.34993159891064*cb2 - 4*lmst2Q2 + 13*cb2*lmst2Q2 +
-       12.*cb2*(0.04173653333333327 + lmst2Q2)*xt*((2*muhat)/s2b + xt) -
-       8*f1HD(muhat) + 4*f3HD(muhat) + 3*pow2(lmst2Q2) -
-       3*cb2*pow2(lmst2Q2) + 6*pow2(muhat) - 6*lmst2Q2*pow2(muhat) -
-       2*f1HD(muhat)*pow2(muhat) + 3*f2HD(muhat)*pow2(muhat) +
-       3.*cb2*(0.04173653333333327 + lmst2Q2)*pow2((2*muhat)/s2b + xt) +
-       pow2(xt)*(-7 + 19.6878144*cb2 + 27*lmst2Q2 - 24*cb2*lmst2Q2 +
-          4*f1HD(muhat) - 4*f2HD(muhat) - 6*pow2(muhat) +
-          6*lmst2Q2*pow2(muhat) - 6*f1HD(muhat)*pow2(muhat) -
-          6*f2HD(muhat)*pow2(muhat) -
-          3.*cb2*(0.007049244444444251 + lmst2Q2)*pow2((2*muhat)/s2b + xt))
-        - 2.*cb2*(-0.4373952000000001 + lmst2Q2)*((2*muhat)/s2b + xt)*
-        pow3(xt) + ((22 - 25*cb2 - 26*lmst2Q2 + 24*cb2*lmst2Q2 -
-            2*f1HD(muhat) + 2*f2HD(muhat) + 4*pow2(muhat) -
-            4*lmst2Q2*pow2(muhat) + 4*f1HD(muhat)*pow2(muhat) +
-            2*f2HD(muhat)*pow2(muhat) +
-            (2.*cb2*(-0.04145706666666671 + lmst2Q2)*
-               pow2(2.*muhat + s2b*xt))/pow2(s2b))*pow4(xt))/4. -
-       ((-1 + cb2)*(-1 + lmst2Q2)*pow6(xt))/2.))/sb2;
-
-   return 2*dlam;
 }
 
 double ThresholdCalculator::getDeltaLambdaYt6(int omitLogs) const
