@@ -53,6 +53,10 @@ Fixed bugs
  * [commit 41cacd7]: Fix crash of the LibraryLink when compiled with
    AVX (e.g. `-march=native`).
 
+ * [commit 0ac56f7]: Fix doxygen documentation, in particular the
+   meaning of the loop flags of `calculateHierarchy()` (1 = add,
+   0 = omit), and use README.md as main page.
+
 Himalaya 4.2.3
 ==============
 
