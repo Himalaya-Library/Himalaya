@@ -1980,23 +1980,35 @@ double ThresholdCalculator::getDeltaLambdaYtau6(int omitLogs) const
 
    const double mA2 = pow2(p.MA);
    const double Mu2 = pow2(p.mu);
-   if (std::abs(mE3 - mL3) < 0.1*mE3) {
+   const double eps = 0.01*mL3;
+
+   // note: the degenerate expression is valid for mE3 = |mu| = mA = mL3 only
+   if (std::abs(mE3 - mL3) < eps && std::abs(std::abs(p.mu) - mL3) < eps &&
+       std::abs(p.MA - mL3) < eps) {
      const double lMS = log(mL32/MR2);
      const double M = mL3;
      const double Xtau2 = pow2(Xtau);
-     return (pow2(cbe)*(cbe*(4.994969600000008 - 48.*lMS)*sbe*pow3(M)*pow3(Xtau)
+     // The expression is valid for mu = +M.  The correction is
+     // invariant under (mu, Atau) -> -(mu, Atau), i.e. for mu < 0 the
+     // expression must be evaluated with Xtau -> -Xtau.
+     const double sXtau = p.mu < 0 ? -Xtau : Xtau;
+     // The expression is the threshold correction in units of the MSSM
+     // tau Yukawa coupling (times 3); convert to units of the SM tau
+     // Yukawa coupling (ytau_SM = ytau_MSSM*cos(beta)), as in the
+     // expression for general masses below.
+     return 1/(3*pow6(cbeta))*(pow2(cbe)*(cbe*(4.994969600000008 - 48.*lMS)*sbe*pow3(M)*pow3(sXtau)
      + Xtau2*pow4(M)*(-0.1268863999999965 + pow2(cbe)*(lMS*(99. - 40.5*pow2(sbe))
      + 25.88317440000001*pow2(sbe)) + (-96. + 6.75*lMS)*pow4(cbe) + lMS*(74.25
      - 99.*pow2(sbe) + 6.75*pow4(sbe))) + pow2(M)*(-0.12437120000000013
      + pow2(cbe)*(6.621856000000005*pow2(sbe) + lMS*(-22.5 + 4.5*pow2(sbe)))
      + (39. - 0.75*lMS)*pow4(cbe) + lMS*(-18.75 + 22.5*pow2(sbe)
-     - 0.75*pow4(sbe)))*pow4(Xtau) + cbe*(4.507545599999993 + 108.*lMS)*sbe
-     *Xtau*pow5(M) + cbe*(-0.24874240000000025 + 6.*lMS)*M*sbe*pow5(Xtau)
+     - 0.75*pow4(sbe)))*pow4(sXtau) + cbe*(4.507545599999993 + 108.*lMS)*sbe
+     *sXtau*pow5(M) + cbe*(-0.24874240000000025 + 6.*lMS)*M*sbe*pow5(sXtau)
      + (0.7512575999999989 + pow2(cbe)*(3.9004104065361593*pow2(sbe)
      + lMS*(-30. + 58.5*pow2(sbe))) + (54. - 9.75*lMS + 18.*pow2(lMS))
      *pow4(cbe) + lMS*(-2.25 + 30.*pow2(sbe) - 9.75*pow4(sbe)))*pow6(M)
      + (lMS*(1.5 - 1.5*pow2(sbe)) + pow2(cbe)*(1.5*lMS - 0.12437120000000013
-     *pow2(sbe)) - 3.*pow4(cbe))*pow6(Xtau)))/pow6(M);
+     *pow2(sbe)) - 3.*pow4(cbe))*pow6(sXtau)))/pow6(M);
    }
    return eval_regularized(
       [&] (const std::array<double,4>& m2) {

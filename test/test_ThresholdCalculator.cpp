@@ -368,3 +368,40 @@ TEST_CASE("test_yukawa_thresholds_yt_yb")
       CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::YT_YB), dytyb, 1e-12);
    }
 }
+
+/// O(atau^2) threshold correction for degenerate masses mL3 = mE3 =
+/// |mu| = mA, where a dedicated expression is used, and for mL3 = mE3
+/// with non-degenerate mu and mA.  The reference values are the limits
+/// of the expression for general masses, calculated with 250 digits.
+/// The correction is invariant under (mu, Atau) -> -(mu, Atau).
+TEST_CASE("test_lambda_ytau6_degenerate")
+{
+   const struct { double tb, sgnmu, xtau, mL3, mE3, mu, mA, expected; } data[] = {
+      {10,  1,  1.1, 1, 1   , 1  , 1   ,  6672.3135173127969},
+      {10, -1, -1.1, 1, 1   , 1  , 1   ,  6672.3135173127969},
+      { 3,  1,  1.1, 1, 1   , 1  , 1   ,   256.53755232754351},
+      {10,  1,  2.5, 1, 1   , 1  , 1   , 18443.778602256386},
+      {10, -1,  0.7, 1, 1   , 1  , 1   ,  1227.1728096185951},
+      {10,  1,  1.1, 1, 1   , 1.6, 0.55,  5873.2793801333624},
+      {10, -1, -2  , 1, 1.05, 0.8, 1.4 ,  8960.1944005310267},
+   };
+
+   for (const auto& d: data) {
+      INFO("tb = " << d.tb << ", sgn(mu) = " << d.sgnmu << ", Xtau/MS = " << d.xtau << ", (mL3,mE3,|mu|,mA)/MS = ("
+           << d.mL3 << "," << d.mE3 << "," << d.mu << "," << d.mA << ")");
+      auto p = make_point_mixing(d.tb, 0, 0, d.sgnmu*d.mu);
+      p.ml2 = std::pow(d.mL3*p.scale, 2)*RM33::Identity();
+      p.me2 = std::pow(d.mE3*p.scale, 2)*RM33::Identity();
+      p.MA = d.mA*p.scale;
+      p.Ae(2,2) = d.xtau*p.scale + p.mu*d.tb;
+      p.validate(false);
+      CHECK_CLOSE(threshold(p, ThresholdCouplingOrders::LAMBDA_YTAU6), d.expected, 2e-6);
+
+      // (mu, Atau) -> -(mu, Atau)
+      auto pf = p;
+      pf.mu = -p.mu;
+      pf.Ae = -p.Ae;
+      pf.validate(false);
+      CHECK_CLOSE(threshold(pf, ThresholdCouplingOrders::LAMBDA_YTAU6), d.expected, 2e-6);
+   }
+}
