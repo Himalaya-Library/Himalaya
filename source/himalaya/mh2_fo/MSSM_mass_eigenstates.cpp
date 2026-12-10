@@ -47,6 +47,16 @@ T constexpr sqr(T x) noexcept { return x*x; }
 constexpr double small_mass_rel = 1e-6;
 
 /**
+ * Returns the validated parameter point.
+ */
+Parameters make_validated(const Parameters& pars)
+{
+   auto p = pars;
+   p.validate(false);
+   return p;
+}
+
+/**
  * Transform parameter point to be gaugeless, g1 = g2 = 0.
  */
 Parameters make_gaugeless(const Parameters& pars)
@@ -106,9 +116,9 @@ Parameters make_3rd_gen(const Parameters& pars)
  * @param only_at if true, only alpha_t-enhanced contributions are calculated
  */
 MSSM_mass_eigenstates::MSSM_mass_eigenstates(const Parameters& pars_, bool only_at)
-   : pars(pars_)
-   , masses(pars_)
-   , gaugeless(make_gaugeless(pars_))
+   : pars(make_validated(pars_))
+   , masses(pars)
+   , gaugeless(make_gaugeless(pars))
 {
    orders.fill(1);
 
@@ -117,19 +127,19 @@ MSSM_mass_eigenstates::MSSM_mass_eigenstates(const Parameters& pars_, bool only_
    // disabled here, because they contain the O(at^2) (O(ab^2))
    // contribution, which does not vanish for mb -> 0 (mt -> 0).  See
    // delta_mh2_2loop() for the treatment of small masses in this case.
-   const double m_min = small_mass_rel*std::abs(pars_.scale);
+   const double m_min = small_mass_rel*std::abs(pars.scale);
 
-   if (std::abs(pars_.Mt) < m_min) {
+   if (std::abs(pars.Mt) < m_min) {
       orders.at(CouplingOrders::G32YT4) = 0;
    }
 
-   if (std::abs(pars_.Mb) < m_min) {
+   if (std::abs(pars.Mb) < m_min) {
       orders.at(CouplingOrders::G32YB4) = 0;
       orders.at(CouplingOrders::YTAU2YB4) = 0;
       orders.at(CouplingOrders::YTAU4YB2) = 0;
    }
 
-   if (std::abs(pars_.Mtau) < m_min) {
+   if (std::abs(pars.Mtau) < m_min) {
       orders.at(CouplingOrders::YTAU6) = 0;
       orders.at(CouplingOrders::YTAU2YB4) = 0;
       orders.at(CouplingOrders::YTAU4YB2) = 0;
@@ -143,7 +153,7 @@ MSSM_mass_eigenstates::MSSM_mass_eigenstates(const Parameters& pars_, bool only_
       orders.at(CouplingOrders::G32YB4) = 0;
 
       // re-calculate DR' masses for g1 = g2 = yb = ytau = 0
-      pars = make_gaugeless(pars_);
+      pars = make_gaugeless(pars);
       masses = make_3rd_gen(pars);
       masses.M2hh(0) = 0.;
    } else {

@@ -179,3 +179,45 @@ TEST_CASE("test_set_correction_invalid")
    CHECK_THROWS_AS(me.set_correction(CouplingOrders::YT6, 2), std::invalid_argument);
    CHECK_THROWS_AS(me.set_correction(CouplingOrders::YT6, -1), std::invalid_argument);
 }
+
+// This test ensures that the fixed-order calculation validates its
+// input and that it yields the same result if only the sfermion masses
+// and sin(2 theta) are given, also if cos(2 theta) < 0 (mQ3 > mU3).
+TEST_CASE("test_unvalidated_input_with_s2t")
+{
+   const double MS = 2000., tb = 10.;
+
+   // unvalidated point with mQ3 > mU3
+   auto make = [&] {
+      auto p = make_point(MS, tb, 0.86, 0.13, 0.1);
+      p.MW = p.MZ = p.Mt = p.Mb = p.Mtau = NaN;
+      p.MSt.setConstant(NaN);
+      p.MSb.setConstant(NaN);
+      p.MStau.setConstant(NaN);
+      p.s2t = p.s2b = p.s2tau = NaN;
+      p.theta_t = p.theta_b = p.theta_tau = NaN;
+      p.mq2(2,2) = 2*MS*MS;
+      return p;
+   };
+
+   auto full = make();
+   full.validate(false);
+
+   REQUIRE(std::cos(2*full.theta_t) < -0.1);
+
+   // only masses and sin(2 theta) given, not validated
+   auto pars = make();
+   pars.MSt = full.MSt;
+   pars.MSb = full.MSb;
+   pars.MStau = full.MStau;
+   pars.s2t = full.s2t;
+   pars.s2b = full.s2b;
+   pars.s2tau = full.s2tau;
+
+   const auto mh2_full = calc_Mh2(full);
+   const auto mh2_pars = calc_Mh2(pars);
+
+   CHECK_CLOSE(std::get<0>(mh2_pars), std::get<0>(mh2_full), 1e-10);
+   CHECK_CLOSE(std::get<1>(mh2_pars), std::get<1>(mh2_full), 1e-10);
+   CHECK_CLOSE(std::get<2>(mh2_pars), std::get<2>(mh2_full), 1e-10);
+}

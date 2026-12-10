@@ -107,15 +107,89 @@ std::tuple<V2,double,double> calculate_MSf_s2f(const RM22& M)
    return std::make_tuple(ew, std::sin(2 * theta), theta);
 }
 
-/// Calculate theta from s2t, if s2t is given and theta is not.
-/// Otherwise, calculate s2t from theta, if theta is given and s2t is not.
-void calc_theta(double& theta, double& s2t)
+/**
+ * Calculates theta from s2t, if s2t is given and theta is not.
+ * Otherwise, calculates s2t from theta, if theta is given and s2t is
+ * not.  If both are given, checks that they are consistent.
+ *
+ * sin(2 theta) determines theta only up to theta -> Pi/2 - theta.
+ * Therefore, if theta is calculated from s2t, the sign of
+ * cos(2 theta) is fixed by the sfermion mass matrix M and the given
+ * mass eigenvalues msf, using cos(2 theta) (msf(0)^2 - msf(1)^2) =
+ * M(0,0) - M(1,1).
+ *
+ * @param theta sfermion mixing angle
+ * @param s2t sine of 2 times the sfermion mixing angle
+ * @param msf sfermion mass eigenvalues
+ * @param M sfermion mass matrix
+ * @param name name of the sfermion
+ */
+void calc_theta(double& theta, double& s2t, const V2& msf, const RM22& M,
+                const std::string& name)
 {
    if (!std::isnan(theta) && std::isnan(s2t)) {
       s2t = std::sin(2*theta);
    } else if (std::isnan(theta) && !std::isnan(s2t)) {
+      if (std::abs(s2t) > 1.) {
+         throw std::runtime_error(
+            "sin(2*theta) of the " + name + "s must not be larger than 1 in"
+            " magnitude: s2 = " + std::to_string(s2t));
+      }
       theta = 0.5*std::asin(s2t);
+      // choose the solution theta' = Pi/2 - theta, if cos(2 theta)
+      // has the wrong sign
+      const double c2t_sign = (M(0,0) - M(1,1))*(pow2(msf(0)) - pow2(msf(1)));
+      if (c2t_sign < 0.) {
+         theta = std::copysign(0.5*Pi, theta) - theta;
+      }
+   } else if (!std::isnan(theta) && !std::isnan(s2t)) {
+      const double eps = 1e-4;
+      if (std::abs(std::sin(2*theta) - s2t) > eps) {
+         throw std::runtime_error(
+            "Inconsistent " + name + " mixing angles given: sin(2*theta) = "
+            + std::to_string(std::sin(2*theta)) + ", but s2 = "
+            + std::to_string(s2t));
+      }
    }
+}
+
+/// tree-level DR' stop mass matrix in the basis (stop_L, stop_R)
+RM22 calc_stop_matrix(const Parameters& p)
+{
+   const double tan_beta = p.vu / p.vd;
+   const double cos_2beta = calc_cos2beta(p.vu, p.vd);
+   const double Xt = p.Mt * (p.Au(2,2) - p.mu / tan_beta);
+   const double sw2 = calc_sw2(p.MW, p.MZ);
+   RM22 M;
+   M << p.mq2(2,2) + pow2(p.Mt) + (0.5 - 2*sw2/3) * pow2(p.MZ) * cos_2beta, Xt,
+      Xt, p.mu2(2,2) + pow2(p.Mt) + 2*sw2/3 * pow2(p.MZ) * cos_2beta;
+   return M;
+}
+
+/// tree-level DR' sbottom mass matrix in the basis (sbottom_L, sbottom_R)
+RM22 calc_sbottom_matrix(const Parameters& p)
+{
+   const double tan_beta = p.vu / p.vd;
+   const double cos_2beta = calc_cos2beta(p.vu, p.vd);
+   const double Xb = p.Mb * (p.Ad(2,2) - p.mu * tan_beta);
+   const double sw2 = calc_sw2(p.MW, p.MZ);
+   RM22 M;
+   M << p.mq2(2,2) + pow2(p.Mb) - (0.5 - sw2/3) * pow2(p.MZ) * cos_2beta, Xb,
+      Xb, p.md2(2,2) + pow2(p.Mb) - sw2/3 * pow2(p.MZ) * cos_2beta;
+   return M;
+}
+
+/// tree-level DR' stau mass matrix in the basis (stau_L, stau_R)
+RM22 calc_stau_matrix(const Parameters& p)
+{
+   const double tan_beta = p.vu / p.vd;
+   const double cos_2beta = calc_cos2beta(p.vu, p.vd);
+   const double Xtau = p.Mtau * (p.Ae(2,2) - p.mu * tan_beta);
+   const double sw2 = calc_sw2(p.MW, p.MZ);
+   RM22 M;
+   M << p.ml2(2,2) + pow2(p.Mtau) - (0.5 - sw2) * pow2(p.MZ) * cos_2beta, Xtau,
+      Xtau, p.me2(2,2) + pow2(p.Mtau) - sw2 * pow2(p.MZ) * cos_2beta;
+   return M;
 }
 
 RM33 h_svd(const RM33& M)
@@ -151,12 +225,14 @@ double Parameters::calculateMsq2() const
  */
 void Parameters::validate(bool verbose)
 {
-   // check if soft-breaking parameters are greater than zero
-   if (mq2.minCoeff() < 0. || md2.minCoeff() < 0. || mu2.minCoeff() < 0. ||
-       ml2.minCoeff() < 0. || me2.minCoeff() < 0.) {
+   // check if the diagonal soft-breaking squared mass parameters are
+   // not negative (off-diagonal elements may be negative)
+   if (mq2.diagonal().minCoeff() < 0. || md2.diagonal().minCoeff() < 0. ||
+       mu2.diagonal().minCoeff() < 0. || ml2.diagonal().minCoeff() < 0. ||
+       me2.diagonal().minCoeff() < 0.) {
       throw std::runtime_error(
-         "Soft-breaking squared sfermion mass parameters "
-         "must be greater than zero!");
+         "Diagonal soft-breaking squared sfermion mass parameters "
+         "must not be negative!");
    }
 
    // The implemented 2- and 3-loop contributions assumed that M3 > 0.
@@ -214,21 +290,17 @@ void Parameters::validate(bool verbose)
       Mtau = inv_sqrt2*Ye(2,2)*vd;
    }
 
+   const RM22 stopMatrix = calc_stop_matrix(*this);
+   const RM22 sbottomMatrix = calc_sbottom_matrix(*this);
+   const RM22 stauMatrix = calc_stau_matrix(*this);
+
    // calculate theta_f or s2f, if one is given
-   calc_theta(theta_t, s2t);
-   calc_theta(theta_b, s2b);
-   calc_theta(theta_tau, s2tau);
+   calc_theta(theta_t, s2t, MSt, stopMatrix, "stop");
+   calc_theta(theta_b, s2b, MSb, sbottomMatrix, "sbottom");
+   calc_theta(theta_tau, s2tau, MStau, stauMatrix, "stau");
 
    // check if stop/sbottom masses and/or mixing angles are nan. If so, calculate these quantities.
    if (std::isnan(MSt(0)) || std::isnan(MSt(1)) || std::isnan(s2t) || std::isnan(theta_t)) {
-      const double tan_beta = vu / vd;
-      const double cos_2beta = calc_cos2beta(vu, vd);
-      const double Xt = Mt * (Au(2,2) - mu / tan_beta);
-      const double sw2 = calc_sw2(MW, MZ);
-      RM22 stopMatrix;
-      stopMatrix << mq2(2, 2) + pow2(Mt) + (0.5 - 2*sw2/3) * pow2(MZ) * cos_2beta, Xt,
-         Xt, mu2(2, 2) + pow2(Mt) + 2*sw2/3 * pow2(MZ) * cos_2beta;
-
       std::tie(MSt, s2t, theta_t) = calculate_MSf_s2f(stopMatrix);
 
       if (verbose) {
@@ -239,14 +311,6 @@ void Parameters::validate(bool verbose)
    }
 
    if (std::isnan(MSb(0)) || std::isnan(MSb(1)) || std::isnan(s2b) || std::isnan(theta_b)) {
-      const double tan_beta = vu / vd;
-      const double cos_2beta = calc_cos2beta(vu, vd);
-      const double Xb = Mb * (Ad(2,2) - mu * tan_beta);
-      const double sw2 = calc_sw2(MW, MZ);
-      RM22 sbottomMatrix;
-      sbottomMatrix << mq2(2, 2) + pow2(Mb) - (0.5 - sw2/3) * pow2(MZ) * cos_2beta, Xb,
-         Xb, md2(2, 2) + pow2(Mb) - sw2/3 * pow2(MZ) * cos_2beta;
-
       std::tie(MSb, s2b, theta_b) = calculate_MSf_s2f(sbottomMatrix);
 
       if (verbose) {
@@ -257,14 +321,6 @@ void Parameters::validate(bool verbose)
    }
 
    if (std::isnan(MStau(0)) || std::isnan(MStau(1)) || std::isnan(s2tau) || std::isnan(theta_tau)) {
-      const double tan_beta = vu / vd;
-      const double cos_2beta = calc_cos2beta(vu, vd);
-      const double Xtau = Mtau * (Ae(2,2) - mu * tan_beta);
-      const double sw2 = calc_sw2(MW, MZ);
-      RM22 stauMatrix;
-      stauMatrix << ml2(2, 2) + pow2(Mtau) - (0.5 - sw2) * pow2(MZ) * cos_2beta, Xtau,
-         Xtau, me2(2, 2) + pow2(Mtau) - sw2 * pow2(MZ) * cos_2beta;
-
       std::tie(MStau, s2tau, theta_tau) = calculate_MSf_s2f(stauMatrix);
 
       if (verbose) {

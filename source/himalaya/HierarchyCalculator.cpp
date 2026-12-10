@@ -236,7 +236,16 @@ himalaya::HierarchyObject HierarchyCalculator::calculateDMh3L(bool isAlphab)
    ho.setMDRFlag(mdrFlag);
 
    // compare hierarchies and get the best fitting hierarchy
-   compareHierarchies(ho);
+   if (compareHierarchies(ho) == -1) {
+      const double Mst1 = isAlphab ? p.MSb(0) : p.MSt(0);
+      const double Mst2 = isAlphab ? p.MSb(1) : p.MSt(1);
+      throw std::runtime_error(
+         "No suitable hierarchy found for Mst1 = " + std::to_string(Mst1)
+         + " GeV, Mst2 = " + std::to_string(Mst2) + " GeV, Mgl = "
+         + std::to_string(p.MG) + " GeV, Msq = " + std::to_string(calcMeanMsq())
+         + " GeV: The hierarchies require Mst2 and Mgl to be smaller than"
+         " 1.3 Msq and a finite 2-loop Higgs mass.");
+   }
 
    // calculate the 3-loop Higgs mass matrix for the obtained hierachy in the (M)DRbar' scheme
    ho.setDMh(3, calculateHierarchy(ho, 0, 0, 1) + shiftH3mToDRbarPrime(ho));
