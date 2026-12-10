@@ -39,19 +39,26 @@ std::complex<T> horner(const std::complex<T>& z, const T (&coeffs)[N]) noexcept
    return { rz*a + b, iz*a };
 }
 
-/// returns log(1 + z) for complex z
+/**
+ * returns log(1 + z) for complex z
+ *
+ * The real part log|1 + z| = log1p(|1 + z|^2 - 1)/2 is calculated
+ * from |1 + z|^2 - 1 = x*(2 + x) + y^2, which is accurate for small
+ * z, independent of the precision of std::log for |1 + z| close to 1
+ * (which differs between platforms).
+ */
 template <typename T>
 std::complex<T> log1p(const std::complex<T>& z) noexcept
 {
-   const std::complex<T> u = T(1) + z;
+   const T x = std::real(z);
+   const T y = std::imag(z);
+   const T a = x*(T(2) + x) + y*y; // |1 + z|^2 - 1
 
-   if (std::real(u) == T(1) && std::imag(u) == T(0)) {
-      return z;
-   } else if (std::real(u) <= T(0)) {
-      return std::log(u);
+   if (a > T(-0.5) && a < T(1)) {
+      return { T(0.5)*std::log1p(a), std::atan2(y, T(1) + x) };
    }
 
-   return std::log(u)*(z/(u - T(1)));
+   return std::log(T(1) + z);
 }
 
 } // namespace
