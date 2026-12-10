@@ -10,6 +10,7 @@
 #include "himalaya/mh2_eft/Mh2EFTCalculator.hpp"
 #include "himalaya/mh2_fo/MSSM_mass_eigenstates.hpp"
 
+#include <array>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -108,12 +109,12 @@ void MLPut(MLINK link, const Eigen::Matrix<std::complex<double>,M,N>& m)
    }
 }
 
-template <class T>
-void MLPut(MLINK link, const std::vector<T>& v)
+template <class T, std::size_t N>
+void MLPut(MLINK link, const std::array<T,N>& a)
 {
-   MLPutFunction(link, "List", v.size());
-   for (std::size_t i = 0; i < v.size(); i++)
-      MLPut(link, v[i]);
+   MLPutFunction(link, "List", N);
+   for (std::size_t i = 0; i < N; i++)
+      MLPut(link, a[i]);
 }
 
 /********************* put rules to types *********************/
@@ -259,6 +260,11 @@ Data make_data(const std::vector<double>& parsvec)
    const int loopOrder = parsvec.at(c++);
    const bool verbose = parsvec.at(c++);
 
+   if (loopOrder < 0 || loopOrder > 3) {
+      throw std::runtime_error("loopOrder must be 0, 1, 2 or 3, but "
+                               + std::to_string(loopOrder) + " given!");
+   }
+
    himalaya::Parameters pars;
    pars.scale = parsvec.at(c++);
    pars.mu = parsvec.at(c++);
@@ -362,6 +368,7 @@ struct Results {
    using Loop_corrections = std::tuple<double,double,double,double>;
 
    himalaya::HierarchyObject ho{false};
+   int loopOrder{3};       ///< loop order of the corrections
    Loop_corrections eft{}; ///< fixed-order corrections for v^2 << MS^2
    Loop_corrections fo{};  ///< fixed-order corrections
    Loop_corrections fo_dom{}; ///< fixed-order corrections O(at*(at + as))
@@ -372,6 +379,7 @@ struct Results {
 Results calculate_results(const Data& data)
 {
    Results res;
+   res.loopOrder = data.loopOrder;
 
    if (data.loopOrder > 2) {
       himalaya::HierarchyCalculator hc(data.pars, data.verbose);
@@ -399,6 +407,10 @@ Results calculate_results(const Data& data)
       res.fo_dom =
          std::make_tuple(dmh2_fo_0l_at, dmh2_fo_1l_at, dmh2_fo_2l_at, dmh2_fo_3l_at);
    } else {
+      // no hierarchy selected
+      res.ho = himalaya::HierarchyObject(data.bottom);
+      res.ho.setSuitableHierarchy(-1);
+
       // calculate fixed-order corrections for v^2 << MS^2
       himalaya::mh2_eft::Mh2EFTCalculator meft(data.pars);
       const auto dmh2_eft_0l = meft.getDeltaMh2EFT0Loop();
@@ -425,6 +437,24 @@ Results calculate_results(const Data& data)
 
 /******************************************************************/
 
+/// sets all corrections beyond the given loop order to zero
+void truncate(Eigen::Vector4d& corrections, int loopOrder)
+{
+   for (int i = loopOrder + 1; i < 4; i++) {
+      corrections(i) = 0.;
+   }
+}
+
+/// sets all corrections beyond the given loop order to zero
+void truncate(std::array<Eigen::Matrix2d,4>& corrections, int loopOrder)
+{
+   for (int i = loopOrder + 1; i < 4; i++) {
+      corrections[i].setZero();
+   }
+}
+
+/******************************************************************/
+
 void put_result(const Results& res, MLINK link)
 {
    MLPutFunction(link, "List", 13);
@@ -435,6 +465,8 @@ void put_result(const Results& res, MLINK link)
    const auto& fo_dom = res.fo_dom;
 
    const auto hierarchy = ho.getSuitableHierarchy();
+   const std::string hierarchy_name =
+      hierarchy == -1 ? "None" : ho.getH3mHierarchyNotation(hierarchy);
    const std::string msf = ho.getIsAlphab() ? "MsbottomMDRPrime" : "MstopMDRPrime";
 
    Eigen::Vector4d expansion_uncertainty;
@@ -455,24 +487,22 @@ void put_result(const Results& res, MLINK link)
       ho.getDLambdaDRbarPrimeToMSbarShift(2),
       ho.getDLambdaDRbarPrimeToMSbarShift(3);
 
-   std::vector<Eigen::Matrix2d> Mh2;
-   Mh2.reserve(4);
-   for (int i = 0; i < 4; i++)
-      Mh2.emplace_back(ho.getDMh(i));
+   // Note: std::array instead of std::vector, because std::vector
+   // does not respect the alignment of fixed-size vectorizable Eigen
+   // types before C++17.
+   std::array<Eigen::Matrix2d,4> Mh2{
+      ho.getDMh(0), ho.getDMh(1), ho.getDMh(2), ho.getDMh(3)
+   };
 
-   std::vector<Eigen::Matrix2d> Mh2_shift_DRp_to_MDRp;
-   Mh2_shift_DRp_to_MDRp.reserve(4);
-   Mh2_shift_DRp_to_MDRp.emplace_back(Eigen::Matrix2d::Zero());
-   Mh2_shift_DRp_to_MDRp.emplace_back(Eigen::Matrix2d::Zero());
-   Mh2_shift_DRp_to_MDRp.emplace_back(Eigen::Matrix2d::Zero());
-   Mh2_shift_DRp_to_MDRp.emplace_back(ho.getDMhDRbarPrimeToMDRbarPrimeShift());
+   std::array<Eigen::Matrix2d,4> Mh2_shift_DRp_to_MDRp{
+      Eigen::Matrix2d::Zero(), Eigen::Matrix2d::Zero(),
+      Eigen::Matrix2d::Zero(), ho.getDMhDRbarPrimeToMDRbarPrimeShift()
+   };
 
-   std::vector<Eigen::Matrix2d> Mh2_shift_DRp_to_H3m;
-   Mh2_shift_DRp_to_H3m.reserve(4);
-   Mh2_shift_DRp_to_H3m.emplace_back(Eigen::Matrix2d::Zero());
-   Mh2_shift_DRp_to_H3m.emplace_back(Eigen::Matrix2d::Zero());
-   Mh2_shift_DRp_to_H3m.emplace_back(Eigen::Matrix2d::Zero());
-   Mh2_shift_DRp_to_H3m.emplace_back(ho.getDMhDRbarPrimeToH3mShift());
+   std::array<Eigen::Matrix2d,4> Mh2_shift_DRp_to_H3m{
+      Eigen::Matrix2d::Zero(), Eigen::Matrix2d::Zero(),
+      Eigen::Matrix2d::Zero(), ho.getDMhDRbarPrimeToH3mShift()
+   };
 
    Eigen::Vector4d Mh2_eft;
    Mh2_eft << std::get<0>(eft), std::get<1>(eft),
@@ -486,8 +516,20 @@ void put_result(const Results& res, MLINK link)
    Mh2_fo_dominant << std::get<0>(fo_dom), std::get<1>(fo_dom),
                       std::get<2>(fo_dom), std::get<3>(fo_dom);
 
+   // set all corrections beyond the requested loop order to zero
+   truncate(expansion_uncertainty, res.loopOrder);
+   truncate(lambda, res.loopOrder);
+   truncate(lambda_uncertainty, res.loopOrder);
+   truncate(lambda_shift_DRp_to_MS, res.loopOrder);
+   truncate(Mh2, res.loopOrder);
+   truncate(Mh2_shift_DRp_to_MDRp, res.loopOrder);
+   truncate(Mh2_shift_DRp_to_H3m, res.loopOrder);
+   truncate(Mh2_eft, res.loopOrder);
+   truncate(Mh2_fo, res.loopOrder);
+   truncate(Mh2_fo_dominant, res.loopOrder);
+
    MLPutRuleTo(link, hierarchy, "hierarchyID");
-   MLPutRuleTo(link, ho.getH3mHierarchyNotation(hierarchy), "hierarchyName");
+   MLPutRuleTo(link, hierarchy_name, "hierarchyName");
    MLPutRuleTo(link, ho.getMDRMasses(), msf);
    MLPutRuleTo(link, Mh2, "Mh2");
    MLPutRuleTo(link, Mh2_shift_DRp_to_MDRp, "Mh2ShiftDRbarPrimeToMDRPrime");

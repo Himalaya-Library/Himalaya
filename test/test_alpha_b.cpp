@@ -129,3 +129,26 @@ TEST_CASE("test_alpha_b_2loop")
 
    CHECK(rel_diff(ho.getDMh(2), expected) < 1e-10);
 }
+
+// The 3-loop O(αb*αs^2) EFT correction is not supported.  Therefore,
+// the 3-loop EFT correction must be zero for αb, like the 3-loop Δλ,
+// and must not contain parts of the O(αt*αs^2) correction.
+TEST_CASE("test_alpha_b_3loop_EFT")
+{
+   const auto P = make_point();
+   himalaya::HierarchyCalculator hc(P, false);
+
+   const auto hb = hc.calculateDMh3L(true);
+   const auto ht = hc.calculateDMh3L(false);
+
+   CHECK(hb.getDLambda(3) == 0.);
+   CHECK(hb.getDMh2EFTAt(3) == 0.);
+
+   // the O(αt*αs^2) correction is still available
+   CHECK(ht.getDMh2EFTAt(3) != 0.);
+
+   // the lower orders are independent of αt/αb
+   for (int l = 0; l < 3; l++) {
+      CHECK(hb.getDMh2EFTAt(l) == ht.getDMh2EFTAt(l));
+   }
+}

@@ -334,7 +334,8 @@ himalaya::HierarchyObject HierarchyCalculator::calculateDMh3L(bool isAlphab)
    ho.setDMh2EFT(0, mh2EFTCalculator_full.getDeltaMh2EFT0Loop());
    ho.setDMh2EFT(1, mh2EFTCalculator_full.getDeltaMh2EFT1Loop(1, 1));
    ho.setDMh2EFT(2, mh2EFTCalculator_full.getDeltaMh2EFT2Loop(1, 1));
-   ho.setDMh2EFT(3, mh2EFTCalculator_full.getDeltaMh2EFT3Loop(1, 1, 0)
+   // 3-loop EFT correction of O(ab*as^2) currently not supported
+   ho.setDMh2EFT(3, isAlphab ? 0. : mh2EFTCalculator_full.getDeltaMh2EFT3Loop(1, 1, 0)
       + ho.getDLambdaEFT()*v2);
 
    {

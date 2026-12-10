@@ -177,6 +177,45 @@ MakePoint[MS_?NumericQ, TB_?NumericQ, Xt_?NumericQ] := {
 
 TestPoint[MakePoint[2000, 20, Sqrt[6]*2000], "MS=2000, TB=20, Xt=Sqrt[6]*MS"];
 
+(* returns the output for the given settings *)
+CalcWithSettings[point_, sets_List] :=
+    HimalayaCalculateDMh3L[
+        settings -> Join[sets, {verbose -> False}],
+        parameters -> (parameters /. (input /. point))];
+
+(* test that all corrections beyond loopOrder are zero and that no
+   hierarchy is reported if loopOrder < 3 *)
+Module[{point = MakePoint[2000, 20, Sqrt[6]*2000], ref, out, zero},
+    ref = CalcWithSettings[point, {bottom -> False, loopOrder -> 3}];
+    Print[];
+    Print["==== Testing loopOrder ================================"];
+    Print[];
+    Do[
+        out = CalcWithSettings[point, {bottom -> False, loopOrder -> lo}];
+        zero = Table[0, {4 - lo - 1}];
+        TestEqual[hierarchyID /. out, -1];
+        TestEqual[hierarchyName /. out, None];
+        TestClose[Mh2EFTAt /. out, Join[Take[Mh2EFTAt /. ref, lo + 1], zero], 1*^-10];
+        TestClose[Mh2FO    /. out, Join[Take[Mh2FO    /. ref, lo + 1], zero], 1*^-10];
+        TestClose[Mh2FOAt  /. out, Join[Take[Mh2FOAt  /. ref, lo + 1], zero], 1*^-10];
+        TestClose[Flatten[Mh2 /. out], Table[0, {16}]];
+        TestClose[lambda /. out, {0, 0, 0, 0}],
+        {lo, 0, 2}];
+    TestEqual[CalcWithSettings[point, {bottom -> False, loopOrder -> 4}], $Failed];
+    TestEqual[CalcWithSettings[point, {bottom -> False, loopOrder -> -1}], $Failed];
+];
+
+(* test that the unsupported 3-loop O(ab*as^2) EFT corrections are zero *)
+Module[{point = MakePoint[2000, 20, Sqrt[6]*2000], out},
+    out = CalcWithSettings[point, {bottom -> True, loopOrder -> 3}];
+    Print[];
+    Print["==== Testing bottom -> True ================================"];
+    Print[];
+    TestEqual[hierarchyID /. out, 1];
+    TestClose[(Mh2EFTAt /. out)[[4]], 0];
+    TestClose[(lambda /. out)[[4]], 0];
+];
+
 Print["Number of passed tests: ", passedTests];
 Print["Number of failed tests: ", failedTests];
 

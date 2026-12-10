@@ -28,7 +28,9 @@ Arguments:
       alpha_top (False) corrections.  Default: False
 
     - loopOrder -> (0 | 1 | 2 | 3): calculate corrections up to
-      (including) this loop order, skip all higher orders.  Default: 3
+      (including) this loop order, set all higher orders to zero.
+      The mass hierarchy is only selected for loopOrder -> 3.
+      Default: 3
 
     - verbose -> (True | False): print verbose output.  Default: True
 
@@ -72,18 +74,18 @@ Arguments:
 
 Output: A list of replacement rules with
 
- - hierarchyID: ID of the used (best fitting) mass hierarchy
- - hierarchyName: name of the used (best fitting) mass hierarchy
- - MstopMDRPrime: used stop masses, defined in the MDR' scheme [only available if bottom == False]
- - MsbottomMDRPrime: used sbottom masses, defined in the MDR' scheme [only available if bottom == True]
- - Mh2: list with {0L, 1L, 2L, 3L} CP-even Higgs mass matrix corrections (DR' scheme)
+ - hierarchyID: ID of the used (best fitting) mass hierarchy [-1 if loopOrder < 3]
+ - hierarchyName: name of the used (best fitting) mass hierarchy [None if loopOrder < 3]
+ - MstopMDRPrime: used stop masses, defined in the MDR' scheme [only available if bottom == False and loopOrder == 3]
+ - MsbottomMDRPrime: used sbottom masses, defined in the MDR' scheme [only available if bottom == True and loopOrder == 3]
+ - Mh2: list with {0L, 1L, 2L, 3L} CP-even Higgs mass matrix corrections (DR' scheme) [only available if loopOrder == 3]
  - Mh2ShiftDRbarPrimeToMDRPrime: list with {0L, 1L, 2L, 3L} shifts from DR' -> MDR' scheme
  - Mh2ShiftDRbarPrimeToH3m: list with {0L, 1L, 2L, 3L} shifts from DR' -> H3m scheme
  - expansionUncertainty: uncertainty from mass expansion for 0-, 1-, 2- and 3-loop correction
- - Mh2EFTAt: list with {0L, 1L, 2L, 3L} squared light CP-even Higgs mass contribution in the decoupling limit (DR' scheme) (only at-enhanced contributions)
+ - Mh2EFTAt: list with {0L, 1L, 2L, 3L} squared light CP-even Higgs mass contribution in the decoupling limit (DR' scheme) (only at-enhanced contributions) [3L: only available if bottom == False]
  - Mh2FO: list with {0L, 1L, 2L, 3L} squared light CP-even Higgs mass contribution (DR' scheme)
  - Mh2FOAt: list with {0L, 1L, 2L, 3L} squared light CP-even Higgs mass contribution (DR' scheme) (only at-enhanced contributions)
- - lambda: {0L, 1L, 2L, 3L} correction to lambda, in DR' scheme, w/ full logarithms
+ - lambda: {0L, 1L, 2L, 3L} correction to lambda, in DR' scheme, w/ full logarithms, O(at*as^n) [only available if loopOrder == 3; 3L: only available if bottom == False]
  - lambdaUncertainty: uncertainty of lambda {0L, 1L, 2L, 3L}
  - lambdaShiftDRbarPrimeToMSbar: shifts from DR' -> MS scheme for lambda {0L, 1L, 2L, 3L}
 
