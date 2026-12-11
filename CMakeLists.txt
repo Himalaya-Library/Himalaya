@@ -8,8 +8,13 @@ include(GNUInstallDirs)
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/cmake)
 
-# require an Eigen installation
-find_package(Eigen3 3.0 REQUIRED NO_MODULE)
+# require an Eigen installation (>= 3.0).  The version is checked
+# separately, because the version file of Eigen >= 5 accepts only the
+# requested major.minor version, and version ranges need CMake >= 3.19.
+find_package(Eigen3 REQUIRED NO_MODULE)
+if(Eigen3_VERSION VERSION_LESS 3.0)
+  message(FATAL_ERROR "Eigen >= 3.0 required, but found version ${Eigen3_VERSION}")
+endif()
 
 # search for Mathematica
 if(ENABLE_MATHEMATICA)
@@ -81,7 +86,9 @@ set(DSZ_LIBSOURCES
 
 # DSZ static library
 add_library(DSZ_static STATIC ${DSZ_LIBSOURCES})
-set_target_properties(DSZ_static PROPERTIES OUTPUT_NAME DSZ)
+set_target_properties(DSZ_static PROPERTIES
+  OUTPUT_NAME DSZ
+  POSITION_INDEPENDENT_CODE ON)
 target_include_directories(DSZ_static
   PRIVATE
     ${PRIVATE_HEADERS}
@@ -107,7 +114,9 @@ add_library(Himalaya::DSZ::shared ALIAS DSZ_shared)
 
 # Himalaya static library
 add_library(Himalaya_static STATIC ${HIM_LIBSOURCES})
-set_target_properties(Himalaya_static PROPERTIES OUTPUT_NAME Himalaya)
+set_target_properties(Himalaya_static PROPERTIES
+  OUTPUT_NAME Himalaya
+  POSITION_INDEPENDENT_CODE ON)
 target_include_directories(Himalaya_static
   PUBLIC
     ${PUBLIC_HEADERS}
