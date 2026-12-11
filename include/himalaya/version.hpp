@@ -9,4 +9,4 @@
 
 #define Himalaya_VERSION_MAJOR 4
 #define Himalaya_VERSION_MINOR 3
-#define Himalaya_VERSION_RELEASE 0
+#define Himalaya_VERSION_RELEASE 1
