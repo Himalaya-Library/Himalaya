@@ -1,0 +1,72 @@
+name: static libraries
+
+# Checks that the installed static libraries libHimalaya.a and
+# libDSZ.a are position-independent, i.e. that they can be linked
+# into a PIE executable and into a shared library, using the flags
+# from the installed himalaya.pc file.
+
+on: ["push", "pull_request"]
+
+jobs:
+  static:
+    name: static libraries (${{ matrix.toolchain }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        include:
+          # compiler defaults of the runner (PIE enabled)
+          - toolchain: default
+            cmake_flags: ""
+          # simulate a toolchain which does not generate PIE by default
+          - toolchain: no-pie
+            cmake_flags: >-
+              -DCMAKE_CXX_FLAGS=-fno-pie
+              -DCMAKE_Fortran_FLAGS=-fno-pie
+              -DCMAKE_EXE_LINKER_FLAGS=-no-pie
+          # make libDSZ.a depend on the Fortran runtime library, which
+          # must then be provided by pkg-config --static --libs
+          - toolchain: fortran-runtime
+            cmake_flags: "-DCMAKE_Fortran_FLAGS=-fcheck=all"
+
+    env:
+      BUILD_TYPE: Release
+      PKG_CONFIG_PATH: ${{ github.workspace }}/install/share/pkgconfig
+
+    steps:
+    - name: checkout
+      uses: actions/checkout@v4
+    - name: install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gfortran libeigen3-dev pkg-config
+    - name: cmake
+      run: >-
+        cmake -S . -B build
+        -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+        -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/install
+        -DBUILD_EXAMPLES=OFF
+        -DENABLE_MATHEMATICA=OFF
+        ${{ matrix.cmake_flags }}
+    - name: cmake build
+      run: cmake --build build --target Himalaya_static DSZ_static Himalaya_shared DSZ_shared
+    - name: cmake install
+      run: cmake --install build
+    - name: remove installed shared libraries
+      # so that the linker uses the static libraries for -lHimalaya -lDSZ
+      run: rm -f "$(pkg-config --variable=libdir himalaya)"/lib{Himalaya,DSZ}.so*
+    - name: link static libraries into a PIE executable
+      run: |
+        g++ -std=c++17 -fPIE -pie examples/example.cpp -o example_pie \
+          $(pkg-config --cflags himalaya) $(pkg-config --static --libs himalaya)
+        ./example_pie
+    - name: link static libraries into a shared library
+      run: |
+        LIBDIR=$(pkg-config --variable=libdir himalaya)
+        g++ -shared -o libHimalaya_all.so \
+          -Wl,--whole-archive "$LIBDIR/libHimalaya.a" "$LIBDIR/libDSZ.a" -Wl,--no-whole-archive \
+          -Wl,--no-undefined $(pkg-config --static --libs himalaya)
+        g++ -std=c++17 examples/example.cpp -o example_so \
+          $(pkg-config --cflags himalaya) \
+          -L. -lHimalaya_all -Wl,-rpath,"$PWD"
+        ./example_so

@@ -1,5 +1,16 @@
 cmake_minimum_required(VERSION 3.10)
-project(Himalaya LANGUAGES CXX Fortran)
+
+# read the version from version.hpp
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/himalaya/version.hpp"
+  _himalaya_version_defines REGEX "define[ \t]+Himalaya_VERSION_")
+foreach(_part MAJOR MINOR RELEASE)
+  string(REGEX REPLACE ".*define[ \t]+Himalaya_VERSION_${_part}[ \t]+([0-9]+).*" "\\1"
+    _himalaya_version_${_part} "${_himalaya_version_defines}")
+endforeach()
+
+project(Himalaya
+  VERSION ${_himalaya_version_MAJOR}.${_himalaya_version_MINOR}.${_himalaya_version_RELEASE}
+  LANGUAGES CXX Fortran)
 
 option(BUILD_EXAMPLES "Build Himalaya examples" ON)
 option(ENABLE_MATHEMATICA "Enable Mathematica interface" ON)
@@ -171,6 +182,27 @@ if(Mathematica_WolframLibrary_FOUND)
 
   Mathematica_ABSOLUTIZE_LIBRARY_DEPENDENCIES(${LL_LIB})
 endif()
+
+# Fortran runtime libraries which are needed to link the static
+# libraries with the C++ compiler (Libs.private in himalaya.pc)
+set(HIMALAYA_PC_LIBS_PRIVATE "")
+foreach(_dir IN LISTS CMAKE_Fortran_IMPLICIT_LINK_DIRECTORIES)
+  if(NOT _dir IN_LIST CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
+    string(APPEND HIMALAYA_PC_LIBS_PRIVATE " -L${_dir}")
+  endif()
+endforeach()
+set(_fortran_libs ${CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES})
+list(REMOVE_DUPLICATES _fortran_libs)
+foreach(_lib IN LISTS _fortran_libs)
+  if(NOT _lib IN_LIST CMAKE_CXX_IMPLICIT_LINK_LIBRARIES)
+    if(IS_ABSOLUTE "${_lib}" OR _lib MATCHES "^-")
+      string(APPEND HIMALAYA_PC_LIBS_PRIVATE " ${_lib}")
+    else()
+      string(APPEND HIMALAYA_PC_LIBS_PRIVATE " -l${_lib}")
+    endif()
+  endif()
+endforeach()
+string(STRIP "${HIMALAYA_PC_LIBS_PRIVATE}" HIMALAYA_PC_LIBS_PRIVATE)
 
 # generate himalaya.pc file for pkg-config
 configure_file (
