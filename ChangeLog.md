@@ -1,3 +1,23 @@
+Himalaya 4.3.1
+==============
+
+Changes
+-------
+
+ * [commit 8170e38], [commit 75c2287]: Support Eigen 5.  Require
+   Eigen >= 3.3 consistently (CMake, pkg-config, conan).
+
+Fixed bugs
+----------
+
+ * [commit 8170e38]: Build the static libraries as position-independent
+   code, so that they can be linked into PIE executables and shared
+   libraries.
+
+ * [commit f3dc7e2]: Fix the pkg-config file `himalaya.pc`: add the
+   Fortran runtime libraries to `Libs.private` and fix the empty
+   `Version` field.
+
 Himalaya 4.3.0
 ==============
 
