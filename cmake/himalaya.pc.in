@@ -8,4 +8,5 @@ Description: C++ library with 3-loop Higgs mass corrections in the MSSM
 Version: @PROJECT_VERSION@
 Requires: eigen3 >= 3.0.0
 Libs: -L${libdir} -lHimalaya -lDSZ
+Libs.private: @HIMALAYA_PC_LIBS_PRIVATE@
 Cflags: -I${includedir}
