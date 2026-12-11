@@ -19,12 +19,13 @@ include(GNUInstallDirs)
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/cmake)
 
-# require an Eigen installation (>= 3.0).  The version is checked
-# separately, because the version file of Eigen >= 5 accepts only the
-# requested major.minor version, and version ranges need CMake >= 3.19.
+# require an Eigen installation (>= 3.3, the first version which
+# installs Eigen3Config.cmake).  The version is checked separately,
+# because the version file of Eigen >= 5 accepts only the requested
+# major.minor version, and version ranges need CMake >= 3.19.
 find_package(Eigen3 REQUIRED NO_MODULE)
-if(Eigen3_VERSION VERSION_LESS 3.0)
-  message(FATAL_ERROR "Eigen >= 3.0 required, but found version ${Eigen3_VERSION}")
+if(Eigen3_VERSION VERSION_LESS 3.3)
+  message(FATAL_ERROR "Eigen >= 3.3 required, but found version ${Eigen3_VERSION}")
 endif()
 
 # search for Mathematica

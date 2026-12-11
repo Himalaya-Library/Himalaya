@@ -43,7 +43,7 @@ Himalaya requires:
 * C++17 compiler
 * FORTRAN compiler
 * [CMake](https://cmake.org/) >= 3.10
-* [Eigen3](http://eigen.tuxfamily.org)
+* [Eigen](http://eigen.tuxfamily.org) >= 3.3
 
 ## Building Himalaya
 
