@@ -1,0 +1,45 @@
+name: shared libraries
+
+# Checks that a program linked with the installed shared libraries
+# libHimalaya and libDSZ runs when they are found only through the
+# program's run path, as with -Wl,-rpath (RUNPATH) and --as-needed on
+# Debian and Ubuntu: libHimalaya must then find libDSZ by itself.
+
+on: ["push", "pull_request"]
+
+jobs:
+  shared:
+    name: shared libraries
+    runs-on: ubuntu-latest
+
+    env:
+      BUILD_TYPE: Release
+      PKG_CONFIG_PATH: ${{ github.workspace }}/install/share/pkgconfig
+
+    steps:
+    - name: checkout
+      uses: actions/checkout@v4
+    - name: install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gfortran libeigen3-dev pkg-config
+    - name: cmake
+      run: >-
+        cmake -S . -B build
+        -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+        -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/install
+        -DBUILD_EXAMPLES=OFF
+        -DENABLE_MATHEMATICA=OFF
+    - name: cmake build
+      run: cmake --build build --target Himalaya_static DSZ_static Himalaya_shared DSZ_shared
+    - name: cmake install
+      run: cmake --install build
+    - name: link shared libraries into an executable with a run path
+      run: |
+        LIBDIR=$(pkg-config --variable=libdir himalaya)
+        g++ -std=c++17 examples/example.cpp -o example_shared \
+          $(pkg-config --cflags himalaya) \
+          -Wl,--as-needed -L"$LIBDIR" -Wl,-rpath,"$LIBDIR" -lHimalaya -lDSZ
+        readelf -d example_shared | grep -E 'NEEDED|RPATH|RUNPATH'
+        readelf -d "$LIBDIR/libHimalaya.so" | grep -E 'NEEDED|RPATH|RUNPATH'
+        ./example_shared
