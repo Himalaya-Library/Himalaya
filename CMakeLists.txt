@@ -145,6 +145,15 @@ add_library(Himalaya::Himalaya::static ALIAS Himalaya_static)
 add_library(Himalaya_shared SHARED ${HIM_LIBSOURCES})
 set_target_properties(Himalaya_shared PROPERTIES OUTPUT_NAME Himalaya)
 target_link_libraries(Himalaya_shared PUBLIC DSZ_shared)
+# let the installed libHimalaya find libDSZ in its own directory:
+# executables linked with --as-needed (default on Debian and Ubuntu)
+# don't list libDSZ themselves, and their RUNPATH isn't used for the
+# dependencies of libHimalaya
+if(APPLE)
+  set_property(TARGET Himalaya_shared APPEND PROPERTY INSTALL_RPATH "@loader_path")
+else()
+  set_property(TARGET Himalaya_shared APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
+endif()
 target_include_directories(Himalaya_shared
   PUBLIC
     ${PUBLIC_HEADERS}
